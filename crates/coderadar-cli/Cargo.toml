@@ -1,0 +1,36 @@
+[package]
+name = "coderadar-cli"
+description = "CodeRadar - AI-Powered Static Analysis & Code Reuse CLI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "coderadar"
+path = "src/main.rs"
+
+[dependencies]
+coderadar-core = { workspace = true }
+coderadar-config = { workspace = true }
+coderadar-scanner = { workspace = true }
+coderadar-parser = { workspace = true }
+coderadar-analyzers = { workspace = true }
+coderadar-embedding = { workspace = true }
+coderadar-ai = { workspace = true }
+coderadar-mcp = { workspace = true }
+coderadar-reports = { workspace = true }
+coderadar-cache = { workspace = true }
+clap = { workspace = true }
+tokio = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+pretty_assertions = { workspace = true }
