@@ -188,46 +188,69 @@ pub async fn run_review(path: &Path, config: &CodeRadarConfig) -> anyhow::Result
 }
 
 pub async fn run_deadcode(path: &Path, config: &CodeRadarConfig) -> anyhow::Result<()> {
-    let result = run_full_analysis(path, config).await?;
+    let mut config = config.clone();
+    config.analyzers = coderadar_config::AnalyzerConfig {
+        duplicate: false,
+        dead_code: true,
+        security: false,
+        architecture: false,
+        complexity: false,
+        performance: false,
+        code_smells: false,
+        flutter: false,
+        naming: false,
+    };
+
+    let result = run_full_analysis(path, &config).await?;
+
+    let dead_issues: Vec<_> = result
+        .issues
+        .iter()
+        .filter(|i| {
+            i.category == coderadar_core::IssueCategory::DeadCode
+                || i.category == coderadar_core::IssueCategory::UnusedImport
+        })
+        .collect();
 
     println!("Dead Code Detection");
     println!("===================");
+    println!("Files analyzed: {}", result.parsed_files.len());
 
-    let mut found = 0;
-    for file in &result.parsed_files {
-        for symbol in &file.symbol_table.symbols {
-            if !matches!(
-                symbol.kind,
-                coderadar_core::SymbolKind::Function | coderadar_core::SymbolKind::Method
-            ) {
-                continue;
-            }
+    let reachability =
+        coderadar_analyzers::DeadCodeAnalyzer::new().compute_reachability_for_files(&result.parsed_files);
+    println!(
+        "Entry points: {} | Reachable symbols: {} / {}",
+        reachability.entry_points.len(),
+        reachability.reachable.len(),
+        reachability.total_symbols
+    );
+    println!();
 
-            let is_called = file
-                .call_graph
-                .edges
-                .values()
-                .any(|c| c.contains(&symbol.name));
-            let is_entry = symbol.name == "main" || symbol.name.starts_with("test_");
-
-            if !is_called && !is_entry {
-                found += 1;
-                println!(
-                    "  [LOW] Unused {} '{}' in {}",
-                    format!("{:?}", symbol.kind).to_lowercase(),
-                    symbol.name,
-                    file.path
-                );
-            }
-        }
-    }
-
-    if found == 0 {
+    if dead_issues.is_empty() {
         println!("No dead code detected.");
-    } else {
-        println!("\nTotal: {found} potentially unused symbols");
+        return Ok(());
     }
 
+    for (idx, issue) in dead_issues.iter().enumerate() {
+        println!(
+            "{}. [{}] {}",
+            idx + 1,
+            issue.severity,
+            issue.title
+        );
+        println!(
+            "   {}:{}",
+            issue.location.file_path,
+            issue.location.range.start.line + 1
+        );
+        println!("   {}", issue.message);
+        if let Some(ref s) = issue.suggestion {
+            println!("   Suggestion: {s}");
+        }
+        println!();
+    }
+
+    println!("Total: {} issue(s)", dead_issues.len());
     Ok(())
 }
 

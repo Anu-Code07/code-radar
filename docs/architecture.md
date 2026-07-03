@@ -45,6 +45,7 @@ Repository → Scanner → Parser → Analyzers → Report
 | Duplicate | Structural hash clustering | `IssueCategory::Duplicate` |
 | Security | Regex pattern matching | `IssueCategory::Security` |
 | Complexity | Metrics calculation | `IssueCategory::Complexity` |
+| Dead code | Call-graph reachability from entry points | `IssueCategory::DeadCode` |
 | Architecture | Import graph analysis | Layer violations |
 | Flutter | Dart-specific heuristics | Widget/BLoC issues |
 
@@ -98,6 +99,14 @@ Implement this trait to add new providers. Register via `AiProviderRegistry`.
 3. Compute BLAKE3 hash of normalized source → `structural_hash`
 4. Group units by hash → clusters with 2+ members are duplicates
 5. (Optional) Semantic pass: embed normalized source, nearest-neighbor search, AI confirmation
+
+## Dead Code Detection Algorithm
+
+1. Index all callable symbols repository-wide with qualified IDs (`file::symbol`)
+2. Merge per-file call graphs into a global graph with import-aware callee resolution
+3. Identify entry points: `main`, `runApp`, tests, `pub` API, framework hooks (`build`, `initState`)
+4. BFS/DFS reachability from all entry points
+5. Unreachable symbols → dead code issues; unused imports detected separately
 
 ## Cache Strategy
 

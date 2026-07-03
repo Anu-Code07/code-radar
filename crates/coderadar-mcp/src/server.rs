@@ -476,38 +476,26 @@ impl McpServer {
         let path = get_path_arg(args)?;
         let result = self.analyze_path(&path).await?;
 
-        let mut dead_code = Vec::new();
-        for file in &result.parsed_files {
-            for symbol in &file.symbol_table.symbols {
-                if matches!(
-                    symbol.kind,
-                    coderadar_core::SymbolKind::Function | coderadar_core::SymbolKind::Method
-                ) {
-                    let is_called = file
-                        .call_graph
-                        .edges
-                        .values()
-                        .any(|callees| callees.contains(&symbol.name));
+        let dead_issues: Vec<_> = result
+            .issues
+            .iter()
+            .filter(|i| {
+                i.category == coderadar_core::IssueCategory::DeadCode
+                    || i.category == coderadar_core::IssueCategory::UnusedImport
+            })
+            .collect();
 
-                    let is_entry = symbol.name == "main"
-                        || symbol.modifiers.contains(&"pub".to_string())
-                        || symbol.name.starts_with("test_");
-
-                    if !is_called && !is_entry {
-                        dead_code.push(json!({
-                            "name": symbol.name,
-                            "file": file.path,
-                            "kind": format!("{:?}", symbol.kind),
-                            "location": symbol.location
-                        }));
-                    }
-                }
-            }
-        }
+        let reachability = coderadar_analyzers::DeadCodeAnalyzer::new()
+            .compute_reachability_for_files(&result.parsed_files);
 
         Ok(json!({
-            "dead_code": dead_code,
-            "count": dead_code.len()
+            "issues": dead_issues,
+            "count": dead_issues.len(),
+            "reachability": {
+                "entry_points": reachability.entry_points,
+                "reachable_count": reachability.reachable.len(),
+                "total_symbols": reachability.total_symbols,
+            }
         }))
     }
 

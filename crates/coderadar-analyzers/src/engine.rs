@@ -1,4 +1,5 @@
 use crate::complexity::ComplexityAnalyzer;
+use crate::dead_code::DeadCodeAnalyzer;
 use crate::duplicate::DuplicateDetector;
 use crate::security::SecurityAnalyzer;
 use coderadar_config::AnalyzerConfig;
@@ -18,6 +19,7 @@ pub struct AnalysisEngine {
     duplicate_detector: DuplicateDetector,
     security_analyzer: SecurityAnalyzer,
     complexity_analyzer: ComplexityAnalyzer,
+    dead_code_analyzer: DeadCodeAnalyzer,
 }
 
 impl AnalysisEngine {
@@ -27,6 +29,7 @@ impl AnalysisEngine {
             duplicate_detector: DuplicateDetector::new(),
             security_analyzer: SecurityAnalyzer,
             complexity_analyzer: ComplexityAnalyzer::new(),
+            dead_code_analyzer: DeadCodeAnalyzer::new(),
         }
     }
 
@@ -36,6 +39,7 @@ impl AnalysisEngine {
             duplicate_detector: DuplicateDetector::new(),
             security_analyzer: SecurityAnalyzer,
             complexity_analyzer: ComplexityAnalyzer::new(),
+            dead_code_analyzer: DeadCodeAnalyzer::new(),
         }
     }
 
@@ -54,6 +58,10 @@ impl AnalysisEngine {
 
         if self.options.analyzers.complexity {
             issues.extend(self.complexity_analyzer.analyze(parsed_files));
+        }
+
+        if self.options.analyzers.dead_code {
+            issues.extend(self.dead_code_analyzer.analyze(parsed_files));
         }
 
         let duration_ms = start.elapsed().as_millis() as u64;
@@ -89,6 +97,9 @@ impl AnalysisEngine {
         }
         if self.options.analyzers.complexity {
             issues.extend(self.complexity_analyzer.analyze(parsed_files));
+        }
+        if self.options.analyzers.dead_code {
+            issues.extend(self.dead_code_analyzer.analyze(parsed_files));
         }
 
         issues

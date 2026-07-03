@@ -14,7 +14,7 @@ CodeRadar analyzes entire repositories to detect duplicate code, security issues
 - **Flutter analyzer**: large widgets, context-after-await, BLoC patterns
 - **MCP server**: 16 tools for Claude Desktop and Cursor integration
 - **Report formats**: Console, JSON, HTML, Markdown, SARIF, JUnit, GitHub/GitLab/Azure annotations
-- **Incremental cache**: BLAKE3 content hashing for changed-file-only reanalysis
+- **Dead code detection** via repository-wide call-graph reachability
 - **AI providers**: Ollama, Groq, OpenRouter (extensible trait-based architecture)
 
 ## Quick Start
