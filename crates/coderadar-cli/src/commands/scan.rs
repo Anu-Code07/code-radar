@@ -1,4 +1,4 @@
-use coderadar_config::{CodeRadarConfig};
+use coderadar_config::CodeRadarConfig;
 use coderadar_scanner::RepositoryScanner;
 use std::path::Path;
 use tracing::info;

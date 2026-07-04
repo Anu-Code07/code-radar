@@ -1,4 +1,6 @@
-use coderadar_core::{Issue, IssueCategory, IssueId, Location, ParsedFile, Position, Range, Severity};
+use coderadar_core::{
+    Issue, IssueCategory, IssueId, Location, ParsedFile, Position, Range, Severity,
+};
 
 /// Thresholds for complexity analysis.
 #[derive(Debug, Clone)]

@@ -50,8 +50,8 @@ impl AnalysisCache {
 
         let index_path = cache_dir.join("index.json");
         let index = if index_path.exists() {
-            let content =
-                std::fs::read_to_string(&index_path).map_err(|e| CacheError::Read(e.to_string()))?;
+            let content = std::fs::read_to_string(&index_path)
+                .map_err(|e| CacheError::Read(e.to_string()))?;
             serde_json::from_str(&content).unwrap_or_default()
         } else {
             HashMap::new()

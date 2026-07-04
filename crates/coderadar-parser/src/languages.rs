@@ -81,9 +81,7 @@ pub fn import_node_types(language: Language) -> &'static [&'static str] {
     match language {
         Language::Rust => &["use_declaration", "extern_crate_declaration"],
         Language::Python => &["import_statement", "import_from_statement"],
-        Language::JavaScript | Language::TypeScript => {
-            &["import_statement", "export_statement"]
-        }
+        Language::JavaScript | Language::TypeScript => &["import_statement", "export_statement"],
         Language::Java => &["import_declaration"],
         Language::Kotlin => &["import_header"],
         Language::Swift => &["import_declaration"],
@@ -97,10 +95,16 @@ pub fn node_type_to_symbol_kind(language: Language, node_type: &str) -> coderada
     use coderadar_core::SymbolKind;
 
     match (language, node_type) {
-        (_, "function_item" | "function_definition" | "function_declaration"
-        | "function_expression" | "arrow_function" | "function_signature" | "function_body") => {
-            SymbolKind::Function
-        }
+        (
+            _,
+            "function_item"
+            | "function_definition"
+            | "function_declaration"
+            | "function_expression"
+            | "arrow_function"
+            | "function_signature"
+            | "function_body",
+        ) => SymbolKind::Function,
         (_, "method_definition" | "method_declaration" | "method_signature") => SymbolKind::Method,
         (_, "class_declaration" | "class_definition" | "class_item") => SymbolKind::Class,
         (_, "struct_item" | "struct_declaration") => SymbolKind::Struct,
@@ -109,10 +113,16 @@ pub fn node_type_to_symbol_kind(language: Language, node_type: &str) -> coderada
         (_, "impl_item") => SymbolKind::Trait,
         (_, "extension_declaration") => SymbolKind::Extension,
         (Language::Dart, _) if node_type.contains("Widget") => SymbolKind::Widget,
-        (_, "use_declaration" | "import_statement" | "import_from_statement"
-        | "import_declaration" | "import_header" | "import_or_export" | "library_import") => {
-            SymbolKind::Import
-        }
+        (
+            _,
+            "use_declaration"
+            | "import_statement"
+            | "import_from_statement"
+            | "import_declaration"
+            | "import_header"
+            | "import_or_export"
+            | "library_import",
+        ) => SymbolKind::Import,
         (_, "export_statement") => SymbolKind::Export,
         (_, "mod_item" | "object_declaration") => SymbolKind::Module,
         _ => SymbolKind::Other,

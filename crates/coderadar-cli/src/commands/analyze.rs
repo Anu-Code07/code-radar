@@ -14,8 +14,9 @@ pub async fn run_full_analysis(
     let mut parser = ParseEngine::new();
     let parsed = parser.parse_scan_result(&scan);
 
-    let engine = AnalysisEngine::with_options(AnalysisOptions {
+    let mut engine = AnalysisEngine::with_options(AnalysisOptions {
         analyzers: config.analyzers.clone(),
+        embedding: config.embedding.clone(),
     });
 
     Ok(engine.analyze(&scan, &parsed))
@@ -37,12 +38,7 @@ pub async fn run_duplicate(path: &Path, config: &CodeRadarConfig) -> anyhow::Res
     println!();
 
     for (idx, issue) in dup_issues.iter().enumerate() {
-        println!(
-            "{}. [{}] {}",
-            idx + 1,
-            issue.severity,
-            issue.title
-        );
+        println!("{}. [{}] {}", idx + 1, issue.severity, issue.title);
         println!("   {}", issue.location.file_path);
         println!("   {}", issue.message);
         if !issue.related_locations.is_empty() {
@@ -166,10 +162,7 @@ pub async fn run_flutter(path: &Path, config: &CodeRadarConfig) -> anyhow::Resul
         }
 
         if file.content.contains("setState(") && file.content.contains("await ") {
-            println!(
-                "  [HIGH] Potential context-after-await: {}",
-                file.path
-            );
+            println!("  [HIGH] Potential context-after-await: {}", file.path);
         }
     }
 
@@ -216,8 +209,8 @@ pub async fn run_deadcode(path: &Path, config: &CodeRadarConfig) -> anyhow::Resu
     println!("===================");
     println!("Files analyzed: {}", result.parsed_files.len());
 
-    let reachability =
-        coderadar_analyzers::DeadCodeAnalyzer::new().compute_reachability_for_files(&result.parsed_files);
+    let reachability = coderadar_analyzers::DeadCodeAnalyzer::new()
+        .compute_reachability_for_files(&result.parsed_files);
     println!(
         "Entry points: {} | Reachable symbols: {} / {}",
         reachability.entry_points.len(),
@@ -232,12 +225,7 @@ pub async fn run_deadcode(path: &Path, config: &CodeRadarConfig) -> anyhow::Resu
     }
 
     for (idx, issue) in dead_issues.iter().enumerate() {
-        println!(
-            "{}. [{}] {}",
-            idx + 1,
-            issue.severity,
-            issue.title
-        );
+        println!("{}. [{}] {}", idx + 1, issue.severity, issue.title);
         println!(
             "   {}:{}",
             issue.location.file_path,
@@ -275,8 +263,9 @@ async fn analyze_single_file(
         skipped_files: 0,
     };
 
-    let engine = AnalysisEngine::with_options(AnalysisOptions {
+    let mut engine = AnalysisEngine::with_options(AnalysisOptions {
         analyzers: config.analyzers.clone(),
+        embedding: config.embedding.clone(),
     });
 
     Ok(engine.analyze(&scan, &[parsed]))
@@ -289,12 +278,7 @@ fn print_issues(title: &str, issues: &[coderadar_core::Issue]) {
     println!();
 
     for (idx, issue) in issues.iter().enumerate() {
-        println!(
-            "{}. [{}] {}",
-            idx + 1,
-            issue.severity,
-            issue.title
-        );
+        println!("{}. [{}] {}", idx + 1, issue.severity, issue.title);
         println!(
             "   {}:{}",
             issue.location.file_path,

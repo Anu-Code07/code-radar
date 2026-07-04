@@ -154,13 +154,7 @@ mod tests {
     use super::*;
     use coderadar_core::{Language, Position, Range, Span, SymbolKind};
 
-    fn make_unit(
-        name: &str,
-        file: &str,
-        source: &str,
-        hash: &str,
-        lines: u32,
-    ) -> ExtractedUnit {
+    fn make_unit(name: &str, file: &str, source: &str, hash: &str, lines: u32) -> ExtractedUnit {
         ExtractedUnit {
             id: format!("{file}:{name}"),
             name: name.to_string(),

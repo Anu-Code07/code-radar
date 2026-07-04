@@ -1,4 +1,6 @@
-use crate::filters::{count_lines, hash_content, is_generated_file, is_language_enabled, is_test_file};
+use crate::filters::{
+    count_lines, hash_content, is_generated_file, is_language_enabled, is_test_file,
+};
 use coderadar_config::CodeRadarConfig;
 use coderadar_core::{CodeRadarError, Language, ScanResult, ScannedFile};
 use ignore::WalkBuilder;
@@ -273,7 +275,11 @@ mod tests {
             "void main() {\n  print('hello');\n}\n",
         )
         .unwrap();
-        fs::write(root.join("node_modules/pkg/index.js"), "module.exports = {}").unwrap();
+        fs::write(
+            root.join("node_modules/pkg/index.js"),
+            "module.exports = {}",
+        )
+        .unwrap();
         fs::write(root.join("README.md"), "# Test").unwrap();
         fs::write(root.join(".gitignore"), "target/\nnode_modules/\n").unwrap();
         // Initialize git so ignore rules apply

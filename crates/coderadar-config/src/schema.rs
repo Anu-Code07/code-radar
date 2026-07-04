@@ -99,7 +99,10 @@ fn default_ignored_dirs() -> Vec<String> {
 }
 
 fn default_ignored_patterns() -> Vec<String> {
-    DEFAULT_IGNORED_FILES.iter().map(|s| s.to_string()).collect()
+    DEFAULT_IGNORED_FILES
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
 }
 
 impl Default for IgnoreConfig {

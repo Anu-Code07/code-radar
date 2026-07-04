@@ -4,7 +4,7 @@ use crate::protocol::{
 };
 use crate::tools::list_tools;
 use coderadar_analyzers::{AnalysisEngine, AnalysisOptions, DuplicateDetector};
-use coderadar_config::{ConfigLoader, CodeRadarConfig};
+use coderadar_config::{CodeRadarConfig, ConfigLoader};
 use coderadar_parser::ParseEngine;
 use coderadar_reports::{ReportFormat, ReportGenerator};
 use coderadar_scanner::RepositoryScanner;
@@ -74,14 +74,8 @@ impl McpServer {
     }
 
     async fn handle_tools_call(&self, id: Option<Value>, params: &Value) -> JsonRpcResponse {
-        let tool_name = params
-            .get("name")
-            .and_then(|n| n.as_str())
-            .unwrap_or("");
-        let arguments = params
-            .get("arguments")
-            .cloned()
-            .unwrap_or(json!({}));
+        let tool_name = params.get("name").and_then(|n| n.as_str()).unwrap_or("");
+        let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
 
         info!(tool = tool_name, "MCP tool call");
 
@@ -136,8 +130,7 @@ impl McpServer {
 
     async fn tool_scan_repository(&self, args: &Value) -> Result<Value, String> {
         let path = get_path_arg(args)?;
-        let config = ConfigLoader::load_from_dir(&path)
-            .map_err(|e| e.to_string())?;
+        let config = ConfigLoader::load_from_dir(&path).map_err(|e| e.to_string())?;
         let scanner = RepositoryScanner::from_config(&path, &config);
         let result = scanner.scan().map_err(|e| e.to_string())?;
         serde_json::to_value(&result).map_err(|e| e.to_string())
@@ -163,25 +156,20 @@ impl McpServer {
 
     async fn tool_find_duplicates(&self, args: &Value) -> Result<Value, String> {
         let path = get_path_arg(args)?;
-        let min_lines = args
-            .get("min_lines")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(3) as u32;
+        let min_lines = args.get("min_lines").and_then(|v| v.as_u64()).unwrap_or(3) as u32;
 
-        let config = ConfigLoader::load_from_dir(&path)
-            .map_err(|e| e.to_string())?;
+        let config = ConfigLoader::load_from_dir(&path).map_err(|e| e.to_string())?;
         let scanner = RepositoryScanner::from_config(&path, &config);
         let scan = scanner.scan().map_err(|e| e.to_string())?;
 
         let mut parser = ParseEngine::new();
         let parsed = parser.parse_scan_result(&scan);
 
-        let detector = DuplicateDetector::with_options(
-            coderadar_analyzers::duplicate::DuplicateOptions {
+        let detector =
+            DuplicateDetector::with_options(coderadar_analyzers::duplicate::DuplicateOptions {
                 min_lines,
                 ..Default::default()
-            },
-        );
+            });
         let clusters = detector.find_duplicates(&parsed);
         let issues = detector.clusters_to_issues(&clusters);
 
@@ -206,8 +194,7 @@ impl McpServer {
             .issues
             .iter()
             .filter(|i| {
-                i.rule_id.contains("security")
-                    || format!("{:?}", i.category).contains("Security")
+                i.rule_id.contains("security") || format!("{:?}", i.category).contains("Security")
             })
             .collect();
         Ok(json!({
@@ -236,13 +223,11 @@ impl McpServer {
             .get("format")
             .and_then(|f| f.as_str())
             .unwrap_or("json");
-        let format: ReportFormat = format_str
-            .parse()
-            .map_err(|e: String| e)?;
+        let format: ReportFormat = format_str.parse().map_err(|e: String| e)?;
 
         let result = self.analyze_path(&path).await?;
-        let report_text = ReportGenerator::generate(&result.report, format)
-            .map_err(|e| e.to_string())?;
+        let report_text =
+            ReportGenerator::generate(&result.report, format).map_err(|e| e.to_string())?;
 
         Ok(json!({
             "format": format_str,
@@ -292,9 +277,7 @@ impl McpServer {
             .parsed_files
             .iter()
             .flat_map(|f| f.extracted_units.iter())
-            .filter(|u| {
-                u.kind == coderadar_core::SymbolKind::Widget && u.line_count > max_lines
-            })
+            .filter(|u| u.kind == coderadar_core::SymbolKind::Widget && u.line_count > max_lines)
             .collect();
 
         Ok(json!({
@@ -313,8 +296,7 @@ impl McpServer {
         let diff = if let Some(d) = diff {
             d
         } else if let Some(path) = args.get("path").and_then(|p| p.as_str()) {
-            std::fs::read_to_string(path)
-                .map_err(|e| format!("Failed to read diff: {e}"))?
+            std::fs::read_to_string(path).map_err(|e| format!("Failed to read diff: {e}"))?
         } else {
             return Err("Either 'diff' or 'path' parameter is required".to_string());
         };
@@ -338,8 +320,7 @@ impl McpServer {
 
         let language = coderadar_core::Language::from_path(&path)
             .ok_or_else(|| format!("Unsupported file: {}", path.display()))?;
-        let content = std::fs::read_to_string(&path)
-            .map_err(|e| e.to_string())?;
+        let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
 
         let mut engine = ParseEngine::new();
         let parsed = engine
@@ -350,12 +331,7 @@ impl McpServer {
             .extracted_units
             .iter()
             .find(|u| u.name == function_name)
-            .ok_or_else(|| {
-                format!(
-                    "Function '{function_name}' not found in {}",
-                    path.display()
-                )
-            })?;
+            .ok_or_else(|| format!("Function '{function_name}' not found in {}", path.display()))?;
 
         Ok(json!({
             "function": function,
@@ -499,24 +475,21 @@ impl McpServer {
         }))
     }
 
-    async fn analyze_path(
-        &self,
-        path: &Path,
-    ) -> Result<coderadar_core::AnalysisResult, String> {
+    async fn analyze_path(&self, path: &Path) -> Result<coderadar_core::AnalysisResult, String> {
         if path.is_file() {
             return self.analyze_single_file(path).await;
         }
 
-        let config = ConfigLoader::load_from_dir(path)
-            .map_err(|e| e.to_string())?;
+        let config = ConfigLoader::load_from_dir(path).map_err(|e| e.to_string())?;
         let scanner = RepositoryScanner::from_config(path, &config);
         let scan = scanner.scan().map_err(|e| e.to_string())?;
 
         let mut parser = ParseEngine::new();
         let parsed = parser.parse_scan_result(&scan);
 
-        let engine = AnalysisEngine::with_options(AnalysisOptions {
+        let mut engine = AnalysisEngine::with_options(AnalysisOptions {
             analyzers: config.analyzers.clone(),
+            embedding: config.embedding.clone(),
         });
         Ok(engine.analyze(&scan, &parsed))
     }
@@ -529,8 +502,7 @@ impl McpServer {
         let language = coderadar_core::Language::from_path(path)
             .ok_or_else(|| format!("Unsupported file: {}", path.display()))?;
 
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| e.to_string())?;
+        let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
 
         let mut parse_engine = ParseEngine::new();
         let parsed = parse_engine
@@ -556,7 +528,7 @@ impl McpServer {
             skipped_files: 0,
         };
 
-        let engine = AnalysisEngine::new();
+        let mut engine = AnalysisEngine::new();
         Ok(engine.analyze(&scan, &[parsed]))
     }
 
@@ -601,11 +573,9 @@ impl McpServer {
 
             // Notifications (no id) don't get responses
             if request.id.is_none()
-                && (request.method.starts_with("notifications/")
-                    || request.method == "initialized")
+                && (request.method.starts_with("notifications/") || request.method == "initialized")
             {
-                if request.method == "initialized"
-                    || request.method == "notifications/initialized"
+                if request.method == "initialized" || request.method == "notifications/initialized"
                 {
                     self.initialized = true;
                 }

@@ -19,7 +19,7 @@ pub async fn run_benchmark(path: &Path, config: &CodeRadarConfig) -> anyhow::Res
     let parse_time = parse_start.elapsed();
 
     let analyze_start = Instant::now();
-    let engine = coderadar_analyzers::AnalysisEngine::new();
+    let mut engine = coderadar_analyzers::AnalysisEngine::new();
     let result = engine.analyze(&scan, &parsed);
     let analyze_time = analyze_start.elapsed();
 
@@ -33,10 +33,22 @@ pub async fn run_benchmark(path: &Path, config: &CodeRadarConfig) -> anyhow::Res
     println!("  Issues:         {}", result.issues.len());
     println!();
     println!("Timing:");
-    println!("  Scan:           {:.2}ms", scan_time.as_secs_f64() * 1000.0);
-    println!("  Parse:          {:.2}ms", parse_time.as_secs_f64() * 1000.0);
-    println!("  Analyze:        {:.2}ms", analyze_time.as_secs_f64() * 1000.0);
-    println!("  Total:          {:.2}ms", total_time.as_secs_f64() * 1000.0);
+    println!(
+        "  Scan:           {:.2}ms",
+        scan_time.as_secs_f64() * 1000.0
+    );
+    println!(
+        "  Parse:          {:.2}ms",
+        parse_time.as_secs_f64() * 1000.0
+    );
+    println!(
+        "  Analyze:        {:.2}ms",
+        analyze_time.as_secs_f64() * 1000.0
+    );
+    println!(
+        "  Total:          {:.2}ms",
+        total_time.as_secs_f64() * 1000.0
+    );
     println!();
     println!("Throughput:");
     println!("  Files/sec:      {files_per_sec:.1}");

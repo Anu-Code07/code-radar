@@ -1,6 +1,4 @@
-use crate::languages::{
-    extractable_node_types, import_node_types, node_type_to_symbol_kind,
-};
+use crate::languages::{extractable_node_types, import_node_types, node_type_to_symbol_kind};
 use crate::normalizer::{normalize_source, structural_hash};
 use coderadar_core::{
     DependencyGraph, ExtractedUnit, ImportInfo, Language, Location, Position, Range, Span, Symbol,
@@ -16,7 +14,11 @@ pub struct AstExtractor {
 }
 
 impl AstExtractor {
-    pub fn new(language: Language, file_path: impl Into<String>, source: impl Into<String>) -> Self {
+    pub fn new(
+        language: Language,
+        file_path: impl Into<String>,
+        source: impl Into<String>,
+    ) -> Self {
         Self {
             language,
             file_path: file_path.into(),
@@ -85,7 +87,9 @@ impl AstExtractor {
     }
 
     fn extract_symbol(&self, node: Node) -> Option<Symbol> {
-        let name = self.extract_name(node).unwrap_or_else(|| "anonymous".to_string());
+        let name = self
+            .extract_name(node)
+            .unwrap_or_else(|| "anonymous".to_string());
         let kind = self.infer_symbol_kind(node);
         let location = self.node_location(node);
         let span = self.node_span(node);
@@ -195,8 +199,19 @@ impl AstExtractor {
         let text = self.node_text(node);
         let mut modifiers = Vec::new();
         for m in [
-            "pub", "async", "const", "static", "final", "abstract", "override", "private",
-            "public", "protected", "open", "sealed", "data",
+            "pub",
+            "async",
+            "const",
+            "static",
+            "final",
+            "abstract",
+            "override",
+            "private",
+            "public",
+            "protected",
+            "open",
+            "sealed",
+            "data",
         ] {
             if text.contains(m) {
                 modifiers.push(m.to_string());
@@ -250,8 +265,14 @@ impl AstExtractor {
         Location::new(
             &self.file_path,
             Range::new(
-                Position::new(node.start_position().row as u32, node.start_position().column as u32),
-                Position::new(node.end_position().row as u32, node.end_position().column as u32),
+                Position::new(
+                    node.start_position().row as u32,
+                    node.start_position().column as u32,
+                ),
+                Position::new(
+                    node.end_position().row as u32,
+                    node.end_position().column as u32,
+                ),
             ),
         )
     }

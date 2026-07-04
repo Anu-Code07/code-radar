@@ -1,8 +1,8 @@
 use crate::languages::get_tree_sitter_language;
 use coderadar_core::Language;
 use std::collections::{HashMap, HashSet};
-use tree_sitter::{Language as TsLanguage, Parser};
 use tracing::debug;
+use tree_sitter::{Language as TsLanguage, Parser};
 
 /// Registry of tree-sitter parsers per language.
 pub struct LanguageRegistry {

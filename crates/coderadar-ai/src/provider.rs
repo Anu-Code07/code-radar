@@ -51,7 +51,10 @@ pub trait AiProvider: Send + Sync {
     async fn health_check(&self) -> Result<bool, CodeRadarError>;
 
     /// Analyze code for issues.
-    async fn analyze(&self, request: &AiAnalysisRequest) -> Result<AiAnalysisResponse, CodeRadarError>;
+    async fn analyze(
+        &self,
+        request: &AiAnalysisRequest,
+    ) -> Result<AiAnalysisResponse, CodeRadarError>;
 
     /// Review a code diff or PR.
     async fn review(&self, request: &AiReviewRequest) -> Result<ReviewResult, CodeRadarError>;

@@ -7,10 +7,15 @@ license.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 
+[features]
+default = []
+semantic = ["coderadar-embedding/semantic"]
+
 [dependencies]
 coderadar-core = { workspace = true }
 coderadar-parser = { workspace = true }
 coderadar-config = { workspace = true }
+coderadar-embedding = { workspace = true }
 rayon = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

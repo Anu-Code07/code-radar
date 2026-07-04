@@ -1,5 +1,5 @@
-use crate::commands::ReportFormatArg;
 use crate::commands::analyze::run_full_analysis;
+use crate::commands::ReportFormatArg;
 use coderadar_config::CodeRadarConfig;
 use coderadar_reports::{ReportFormat, ReportGenerator};
 use std::path::Path;

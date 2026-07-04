@@ -1,4 +1,6 @@
-use coderadar_core::{Issue, IssueCategory, IssueId, Location, ParsedFile, Position, Range, Severity};
+use coderadar_core::{
+    Issue, IssueCategory, IssueId, Location, ParsedFile, Position, Range, Severity,
+};
 use regex::Regex;
 use std::sync::OnceLock;
 

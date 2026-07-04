@@ -155,7 +155,9 @@ impl IssueBuilder {
                     ),
                 )
             }),
-            rule_id: self.rule_id.unwrap_or_else(|| "coderadar/unknown".to_string()),
+            rule_id: self
+                .rule_id
+                .unwrap_or_else(|| "coderadar/unknown".to_string()),
             confidence: self.confidence,
             suggestion: self.suggestion,
             code_example: self.code_example,

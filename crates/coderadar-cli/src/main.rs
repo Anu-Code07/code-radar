@@ -1,8 +1,8 @@
 mod commands;
 
 use clap::Parser;
+use coderadar_config::{CodeRadarConfig, ConfigLoader};
 use commands::{analyze, benchmark, init, report, scan, CacheAction, Cli, Commands};
-use coderadar_config::{ConfigLoader, CodeRadarConfig};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -39,10 +39,7 @@ async fn main() -> anyhow::Result<()> {
             .await?;
 
             if let Some(rule_id) = rule {
-                let issue = result
-                    .issues
-                    .iter()
-                    .find(|i| i.rule_id == rule_id);
+                let issue = result.issues.iter().find(|i| i.rule_id == rule_id);
                 if let Some(issue) = issue {
                     println!("Issue: {}", issue.title);
                     println!("Severity: {}", issue.severity);
@@ -96,8 +93,7 @@ fn init_tracing(verbosity: u8) {
 
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new(default_level)),
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_level)),
         )
         .with_target(false)
         .init();

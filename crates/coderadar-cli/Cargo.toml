@@ -11,6 +11,10 @@ rust-version.workspace = true
 name = "coderadar"
 path = "src/main.rs"
 
+[features]
+default = []
+semantic = ["coderadar-analyzers/semantic", "coderadar-embedding/semantic"]
+
 [dependencies]
 coderadar-core = { workspace = true }
 coderadar-config = { workspace = true }

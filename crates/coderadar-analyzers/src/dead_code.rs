@@ -402,7 +402,9 @@ fn is_entry_point(symbol: &IndexedSymbol, files: &[ParsedFile]) -> bool {
         return true;
     }
 
-    if symbol.name.starts_with("test_") || symbol.name.starts_with("test") && name_lower.contains("test") {
+    if symbol.name.starts_with("test_")
+        || symbol.name.starts_with("test") && name_lower.contains("test")
+    {
         return true;
     }
 
@@ -424,7 +426,10 @@ fn is_entry_point(symbol: &IndexedSymbol, files: &[ParsedFile]) -> bool {
     }
 
     // Rust main is already covered; initState/dispose for Flutter state
-    if matches!(symbol.name.as_str(), "initState" | "dispose" | "createState") {
+    if matches!(
+        symbol.name.as_str(),
+        "initState" | "dispose" | "createState"
+    ) {
         return true;
     }
 
@@ -503,7 +508,13 @@ fn resolve_imported_files(
 ) -> HashSet<String> {
     let mut imported = HashSet::new();
 
-    for dep in file.dependency_graph.edges.get(&file.path).into_iter().flatten() {
+    for dep in file
+        .dependency_graph
+        .edges
+        .get(&file.path)
+        .into_iter()
+        .flatten()
+    {
         for candidate in file_map.keys() {
             if path_matches_import(candidate, dep) {
                 imported.insert((*candidate).to_string());
@@ -795,9 +806,7 @@ mod tests {
 
         let caller = make_file(
             "src/main.rs",
-            vec![
-                make_symbol("main", SymbolKind::Function),
-            ],
+            vec![make_symbol("main", SymbolKind::Function)],
             caller_cg,
             vec![ImportInfo {
                 path: "helper.rs".to_string(),

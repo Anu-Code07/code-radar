@@ -1,8 +1,6 @@
 use crate::extractor::AstExtractor;
 use crate::registry::LanguageRegistry;
-use coderadar_core::{
-    CallGraph, CodeRadarError, Language, ParsedFile, ScanResult, ScannedFile,
-};
+use coderadar_core::{CallGraph, CodeRadarError, Language, ParsedFile, ScanResult, ScannedFile};
 use rayon::prelude::*;
 use std::time::Instant;
 use thiserror::Error;
@@ -221,9 +219,7 @@ impl From<ParseError> for CodeRadarError {
                 path,
                 message: source.to_string(),
             },
-            ParseError::ParseFailed { path, message } => {
-                CodeRadarError::Parse { path, message }
-            }
+            ParseError::ParseFailed { path, message } => CodeRadarError::Parse { path, message },
         }
     }
 }

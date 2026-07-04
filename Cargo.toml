@@ -97,6 +97,10 @@ tempfile = "3.14"
 insta = { version = "1.41", features = ["json"] }
 pretty_assertions = "1.4"
 
+# Embeddings (optional semantic duplicate detection)
+fastembed = "5.17"
+hnsw_rs = "0.3"
+
 [profile.release]
 lto = true
 codegen-units = 1

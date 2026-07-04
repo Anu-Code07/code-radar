@@ -31,7 +31,7 @@ pub enum ConfigError {
 pub struct ConfigLoader;
 
 impl ConfigLoader {
-  /// Load configuration from a directory, merging coderadar.toml if present.
+    /// Load configuration from a directory, merging coderadar.toml if present.
     pub fn load_from_dir(root: &Path) -> Result<CodeRadarConfig, ConfigError> {
         let config_path = root.join("coderadar.toml");
         if config_path.exists() {

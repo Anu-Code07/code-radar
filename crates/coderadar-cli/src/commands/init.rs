@@ -1,4 +1,4 @@
-use coderadar_config::{ConfigLoader, CodeRadarConfig};
+use coderadar_config::{CodeRadarConfig, ConfigLoader};
 use coderadar_mcp::McpServer;
 use std::path::Path;
 

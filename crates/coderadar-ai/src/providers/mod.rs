@@ -56,15 +56,16 @@ impl OllamaProvider {
             )));
         }
 
-        let json: serde_json::Value = response
-            .json()
-            .await
-            .map_err(|e| CodeRadarError::AiProvider(format!("Ollama response parse failed: {e}")))?;
+        let json: serde_json::Value = response.json().await.map_err(|e| {
+            CodeRadarError::AiProvider(format!("Ollama response parse failed: {e}"))
+        })?;
 
         json.get("response")
             .and_then(|r| r.as_str())
             .map(|s| s.to_string())
-            .ok_or_else(|| CodeRadarError::AiProvider("Ollama response missing 'response' field".to_string()))
+            .ok_or_else(|| {
+                CodeRadarError::AiProvider("Ollama response missing 'response' field".to_string())
+            })
     }
 }
 
@@ -82,7 +83,10 @@ impl AiProvider for OllamaProvider {
         }
     }
 
-    async fn analyze(&self, request: &AiAnalysisRequest) -> Result<AiAnalysisResponse, CodeRadarError> {
+    async fn analyze(
+        &self,
+        request: &AiAnalysisRequest,
+    ) -> Result<AiAnalysisResponse, CodeRadarError> {
         let prompt = format!(
             "You are a principal software engineer performing static code analysis.\n\
              Analyze the following {} code from {} and identify issues.\n\
@@ -205,7 +209,10 @@ impl AiProvider for GroqProvider {
         Ok(!self.api_key.is_empty())
     }
 
-    async fn analyze(&self, request: &AiAnalysisRequest) -> Result<AiAnalysisResponse, CodeRadarError> {
+    async fn analyze(
+        &self,
+        request: &AiAnalysisRequest,
+    ) -> Result<AiAnalysisResponse, CodeRadarError> {
         let prompt = format!(
             "Analyze this {} code and return JSON with issues, summary, confidence:\n{}",
             request.language, request.code
@@ -221,7 +228,10 @@ impl AiProvider for GroqProvider {
     }
 
     async fn explain_issue(&self, issue: &Issue, code: &str) -> Result<String, CodeRadarError> {
-        let prompt = format!("Explain: {} - {}\nCode:\n{}", issue.title, issue.message, code);
+        let prompt = format!(
+            "Explain: {} - {}\nCode:\n{}",
+            issue.title, issue.message, code
+        );
         self.chat(&prompt).await
     }
 
@@ -273,7 +283,10 @@ impl AiProvider for OpenRouterProvider {
         Ok(!self.api_key.is_empty())
     }
 
-    async fn analyze(&self, request: &AiAnalysisRequest) -> Result<AiAnalysisResponse, CodeRadarError> {
+    async fn analyze(
+        &self,
+        request: &AiAnalysisRequest,
+    ) -> Result<AiAnalysisResponse, CodeRadarError> {
         let client = Client::new();
         let body = serde_json::json!({
             "model": self.model,
@@ -288,7 +301,10 @@ impl AiProvider for OpenRouterProvider {
             .await
             .map_err(|e| CodeRadarError::AiProvider(e.to_string()))?;
 
-        let json: serde_json::Value = response.json().await.map_err(|e| CodeRadarError::AiProvider(e.to_string()))?;
+        let json: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| CodeRadarError::AiProvider(e.to_string()))?;
         let content = json
             .pointer("/choices/0/message/content")
             .and_then(|c| c.as_str())

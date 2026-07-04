@@ -92,10 +92,7 @@ impl EmbeddingEngine {
     }
 
     /// Find semantically similar code units.
-    pub fn find_similar(
-        &mut self,
-        units: &[ExtractedUnit],
-    ) -> Vec<SimilarityMatch> {
+    pub fn find_similar(&mut self, units: &[ExtractedUnit]) -> Vec<SimilarityMatch> {
         let mut embeddings: Vec<(String, Vec<f32>)> = Vec::new();
         for unit in units {
             let vector = self.embed(&unit.normalized_source);

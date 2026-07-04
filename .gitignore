@@ -1,7 +1,7 @@
 /target/
 **/*.rs.bk
-Cargo.lock
 .coderadar-cache/
+.fastembed_cache/
 *.sarif
 *.html
 .DS_Store
