@@ -1,0 +1,30 @@
+[package]
+name = "coderadar-analyzers"
+description = "Static analysis engines for CodeRadar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+semantic = ["coderadar-embedding/semantic"]
+
+[dependencies]
+coderadar-core = { workspace = true }
+coderadar-parser = { workspace = true }
+coderadar-config = { workspace = true }
+coderadar-embedding = { workspace = true }
+rayon = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+blake3 = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+regex = "1.11"
+
+[dev-dependencies]
+tempfile = { workspace = true }
+insta = { workspace = true }
+pretty_assertions = { workspace = true }
