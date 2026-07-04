@@ -40,12 +40,24 @@ pub fn list_tools() -> Vec<McpTool> {
         ),
         tool(
             "review_pr",
-            "AI-powered pull request review",
+            "AI-powered pull request review with role-based prompts",
             json!({
                 "type": "object",
                 "properties": {
                     "diff": { "type": "string", "description": "PR diff content" },
-                    "path": { "type": "string", "description": "Optional patch file path" }
+                    "path": { "type": "string", "description": "Optional patch file path" },
+                    "role": {
+                        "type": "string",
+                        "description": "Reviewer role",
+                        "enum": [
+                            "principal_engineer",
+                            "staff_flutter_engineer",
+                            "compiler_engineer",
+                            "security_engineer",
+                            "architecture_reviewer"
+                        ],
+                        "default": "principal_engineer"
+                    }
                 },
                 "required": []
             }),

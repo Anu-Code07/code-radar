@@ -1,6 +1,11 @@
+use crate::architecture::ArchitectureAnalyzer;
+use crate::code_smells::CodeSmellAnalyzer;
 use crate::complexity::ComplexityAnalyzer;
 use crate::dead_code::DeadCodeAnalyzer;
 use crate::duplicate::DuplicateDetector;
+use crate::flutter::FlutterAnalyzer;
+use crate::naming::NamingAnalyzer;
+use crate::performance::PerformanceAnalyzer;
 use crate::security::SecurityAnalyzer;
 use crate::semantic_duplicate::SemanticDuplicateDetector;
 use coderadar_config::{AnalyzerConfig, EmbeddingConfig};
@@ -24,6 +29,11 @@ pub struct AnalysisEngine {
     security_analyzer: SecurityAnalyzer,
     complexity_analyzer: ComplexityAnalyzer,
     dead_code_analyzer: DeadCodeAnalyzer,
+    architecture_analyzer: ArchitectureAnalyzer,
+    flutter_analyzer: FlutterAnalyzer,
+    performance_analyzer: PerformanceAnalyzer,
+    code_smell_analyzer: CodeSmellAnalyzer,
+    naming_analyzer: NamingAnalyzer,
 }
 
 impl AnalysisEngine {
@@ -42,6 +52,11 @@ impl AnalysisEngine {
             security_analyzer: SecurityAnalyzer,
             complexity_analyzer: ComplexityAnalyzer::new(),
             dead_code_analyzer: DeadCodeAnalyzer::new(),
+            architecture_analyzer: ArchitectureAnalyzer,
+            flutter_analyzer: FlutterAnalyzer,
+            performance_analyzer: PerformanceAnalyzer,
+            code_smell_analyzer: CodeSmellAnalyzer,
+            naming_analyzer: NamingAnalyzer,
         }
     }
 
@@ -73,9 +88,7 @@ impl AnalysisEngine {
         issues
     }
 
-    /// Run all enabled analyzers on parsed files.
-    pub fn analyze(&mut self, scan: &ScanResult, parsed_files: &[ParsedFile]) -> AnalysisResult {
-        let start = Instant::now();
+    fn run_analyzers(&mut self, parsed_files: &[ParsedFile]) -> Vec<Issue> {
         let mut issues = Vec::new();
 
         issues.extend(self.duplicate_issues(parsed_files));
@@ -83,15 +96,35 @@ impl AnalysisEngine {
         if self.options.analyzers.security {
             issues.extend(self.security_analyzer.analyze(parsed_files));
         }
-
         if self.options.analyzers.complexity {
             issues.extend(self.complexity_analyzer.analyze(parsed_files));
         }
-
         if self.options.analyzers.dead_code {
             issues.extend(self.dead_code_analyzer.analyze(parsed_files));
         }
+        if self.options.analyzers.architecture {
+            issues.extend(self.architecture_analyzer.analyze(parsed_files));
+        }
+        if self.options.analyzers.flutter {
+            issues.extend(self.flutter_analyzer.analyze(parsed_files));
+        }
+        if self.options.analyzers.performance {
+            issues.extend(self.performance_analyzer.analyze(parsed_files));
+        }
+        if self.options.analyzers.code_smells {
+            issues.extend(self.code_smell_analyzer.analyze(parsed_files));
+        }
+        if self.options.analyzers.naming {
+            issues.extend(self.naming_analyzer.analyze(parsed_files));
+        }
 
+        issues
+    }
+
+    /// Run all enabled analyzers on parsed files.
+    pub fn analyze(&mut self, scan: &ScanResult, parsed_files: &[ParsedFile]) -> AnalysisResult {
+        let start = Instant::now();
+        let issues = self.run_analyzers(parsed_files);
         let duration_ms = start.elapsed().as_millis() as u64;
 
         let mut report = AnalysisReport::new(scan.root.to_string_lossy());
@@ -115,21 +148,7 @@ impl AnalysisEngine {
     }
 
     pub fn analyze_issues_only(&mut self, parsed_files: &[ParsedFile]) -> Vec<Issue> {
-        let mut issues = Vec::new();
-
-        issues.extend(self.duplicate_issues(parsed_files));
-
-        if self.options.analyzers.security {
-            issues.extend(self.security_analyzer.analyze(parsed_files));
-        }
-        if self.options.analyzers.complexity {
-            issues.extend(self.complexity_analyzer.analyze(parsed_files));
-        }
-        if self.options.analyzers.dead_code {
-            issues.extend(self.dead_code_analyzer.analyze(parsed_files));
-        }
-
-        issues
+        self.run_analyzers(parsed_files)
     }
 }
 

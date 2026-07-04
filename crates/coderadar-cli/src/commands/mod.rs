@@ -50,6 +50,9 @@ pub enum Commands {
     ReviewPr {
         /// Path to diff or patch file
         path: PathBuf,
+        /// Reviewer role for AI-powered review
+        #[arg(long, default_value = "principal_engineer")]
+        role: ReviewRoleArg,
     },
 
     /// Find duplicate code in a repository
@@ -175,6 +178,28 @@ impl From<ReportFormatArg> for coderadar_reports::ReportFormat {
             ReportFormatArg::Github => Self::Github,
             ReportFormatArg::Gitlab => Self::Gitlab,
             ReportFormatArg::Azure => Self::Azure,
+        }
+    }
+}
+
+/// AI review role for PR review.
+#[derive(Debug, Clone, clap::ValueEnum)]
+pub enum ReviewRoleArg {
+    PrincipalEngineer,
+    StaffFlutterEngineer,
+    CompilerEngineer,
+    SecurityEngineer,
+    ArchitectureReviewer,
+}
+
+impl From<ReviewRoleArg> for coderadar_ai::ReviewRole {
+    fn from(arg: ReviewRoleArg) -> Self {
+        match arg {
+            ReviewRoleArg::PrincipalEngineer => Self::PrincipalEngineer,
+            ReviewRoleArg::StaffFlutterEngineer => Self::StaffFlutterEngineer,
+            ReviewRoleArg::CompilerEngineer => Self::CompilerEngineer,
+            ReviewRoleArg::SecurityEngineer => Self::SecurityEngineer,
+            ReviewRoleArg::ArchitectureReviewer => Self::ArchitectureReviewer,
         }
     }
 }

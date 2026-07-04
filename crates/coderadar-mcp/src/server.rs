@@ -3,8 +3,9 @@ use crate::protocol::{
     PROTOCOL_VERSION,
 };
 use crate::tools::list_tools;
+use coderadar_ai::{review_pr, ReviewRole};
 use coderadar_analyzers::{AnalysisEngine, AnalysisOptions, DuplicateDetector};
-use coderadar_config::{CodeRadarConfig, ConfigLoader};
+use coderadar_config::{AnalyzerConfig, CodeRadarConfig, ConfigLoader};
 use coderadar_parser::ParseEngine;
 use coderadar_reports::{ReportFormat, ReportGenerator};
 use coderadar_scanner::RepositoryScanner;
@@ -14,7 +15,6 @@ use tracing::{error, info};
 
 /// MCP server handling JSON-RPC over stdio.
 pub struct McpServer {
-    #[allow(dead_code)]
     config: CodeRadarConfig,
     initialized: bool,
 }
@@ -301,12 +301,20 @@ impl McpServer {
             return Err("Either 'diff' or 'path' parameter is required".to_string());
         };
 
+        let role = parse_review_role(args.get("role").and_then(|r| r.as_str()));
+        let file_path = args.get("path").and_then(|p| p.as_str());
+
+        let result = review_pr(&self.config, &diff, role, file_path)
+            .await
+            .map_err(|e| e.to_string())?;
+
         Ok(json!({
-            "summary": format!("PR review of {} bytes of diff", diff.len()),
-            "blocking_issues": [],
-            "non_blocking_issues": [],
-            "suggestions": [],
-            "note": "Connect an AI provider for full PR review capabilities"
+            "summary": result.summary,
+            "confidence": result.confidence,
+            "blocking_issues": result.blocking_issues,
+            "non_blocking_issues": result.non_blocking_issues,
+            "suggestions": result.suggestions,
+            "role": format!("{:?}", role),
         }))
     }
 
@@ -342,25 +350,28 @@ impl McpServer {
 
     async fn tool_architecture_review(&self, args: &Value) -> Result<Value, String> {
         let path = get_path_arg(args)?;
-        let result = self.analyze_path(&path).await?;
+        let result = self
+            .analyze_with_flags(
+                &path,
+                AnalyzerConfig {
+                    duplicate: false,
+                    dead_code: false,
+                    security: false,
+                    architecture: true,
+                    complexity: false,
+                    performance: false,
+                    code_smells: false,
+                    flutter: false,
+                    naming: false,
+                },
+            )
+            .await?;
 
-        let mut violations = Vec::new();
-        for file in &result.parsed_files {
-            for import in &file.symbol_table.imports {
-                let import_path = import.path.to_lowercase();
-                if file.language == coderadar_core::Language::Dart
-                    && file.path.contains("presentation")
-                    && import_path.contains("data")
-                {
-                    violations.push(json!({
-                        "type": "layer_violation",
-                        "message": "Presentation layer importing Data layer",
-                        "file": file.path,
-                        "import": import.path
-                    }));
-                }
-            }
-        }
+        let violations: Vec<_> = result
+            .issues
+            .iter()
+            .filter(|i| i.category == coderadar_core::IssueCategory::Architecture)
+            .collect();
 
         Ok(json!({
             "violations": violations,
@@ -371,36 +382,38 @@ impl McpServer {
 
     async fn tool_flutter_review(&self, args: &Value) -> Result<Value, String> {
         let path = get_path_arg(args)?;
-        let result = self.analyze_path(&path).await?;
+        let result = self
+            .analyze_with_flags(
+                &path,
+                AnalyzerConfig {
+                    duplicate: false,
+                    dead_code: false,
+                    security: false,
+                    architecture: false,
+                    complexity: false,
+                    performance: false,
+                    code_smells: false,
+                    flutter: true,
+                    naming: false,
+                },
+            )
+            .await?;
 
-        let dart_files: Vec<_> = result
+        let flutter_issues: Vec<_> = result
+            .issues
+            .iter()
+            .filter(|i| i.category == coderadar_core::IssueCategory::Flutter)
+            .collect();
+
+        let dart_files = result
             .parsed_files
             .iter()
             .filter(|f| f.language == coderadar_core::Language::Dart)
-            .collect();
-
-        let mut flutter_issues = Vec::new();
-        for file in &dart_files {
-            if file.content.contains("build(BuildContext") && file.line_count > 200 {
-                flutter_issues.push(json!({
-                    "rule": "coderadar/flutter/large-widget",
-                    "message": "Large widget file detected",
-                    "file": file.path,
-                    "lines": file.line_count
-                }));
-            }
-            if file.content.contains("setState(") && file.content.contains("await ") {
-                flutter_issues.push(json!({
-                    "rule": "coderadar/flutter/context-after-await",
-                    "message": "Potential context usage after await",
-                    "file": file.path
-                }));
-            }
-        }
+            .count();
 
         Ok(json!({
             "issues": flutter_issues,
-            "dart_files": dart_files.len(),
+            "dart_files": dart_files,
             "count": flutter_issues.len()
         }))
     }
@@ -412,6 +425,27 @@ impl McpServer {
             .and_then(|g| g.as_str())
             .ok_or("goal is required")?;
 
+        let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let language = coderadar_core::Language::from_path(&path)
+            .map(|l| l.as_str())
+            .unwrap_or("unknown");
+
+        if self.config.ai.enabled {
+            let registry = coderadar_ai::AiProviderRegistry::from_config(&self.config.ai)
+                .map_err(|e| e.to_string())?;
+            if let Some(provider) = registry.default_provider(&self.config.ai) {
+                let suggestion = provider
+                    .generate_refactor(&content, language, goal)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                return Ok(json!({
+                    "path": path.to_string_lossy(),
+                    "goal": goal,
+                    "suggestion": suggestion,
+                }));
+            }
+        }
+
         Ok(json!({
             "path": path.to_string_lossy(),
             "goal": goal,
@@ -419,7 +453,7 @@ impl McpServer {
                 "Consider refactoring '{}' to achieve: {goal}",
                 path.display()
             ),
-            "note": "Connect an AI provider for automated refactoring"
+            "note": "Enable [ai] in coderadar.toml for automated refactoring"
         }))
     }
 
@@ -437,14 +471,31 @@ impl McpServer {
             .find(|i| i.rule_id == rule_id)
             .ok_or_else(|| format!("Issue with rule '{rule_id}' not found"))?;
 
+        let mut explanation = format!(
+            "{}: {}. {}",
+            issue.title,
+            issue.message,
+            issue
+                .suggestion
+                .as_deref()
+                .unwrap_or("No suggestion available.")
+        );
+
+        if self.config.ai.enabled {
+            let registry = coderadar_ai::AiProviderRegistry::from_config(&self.config.ai)
+                .map_err(|e| e.to_string())?;
+            if let Some(provider) = registry.default_provider(&self.config.ai) {
+                if let Ok(content) = std::fs::read_to_string(&path) {
+                    if let Ok(ai_explanation) = provider.explain_issue(issue, &content).await {
+                        explanation = ai_explanation;
+                    }
+                }
+            }
+        }
+
         Ok(json!({
             "issue": issue,
-            "explanation": format!(
-                "{}: {}. {}",
-                issue.title,
-                issue.message,
-                issue.suggestion.as_deref().unwrap_or("No suggestion available.")
-            )
+            "explanation": explanation,
         }))
     }
 
@@ -473,6 +524,30 @@ impl McpServer {
                 "total_symbols": reachability.total_symbols,
             }
         }))
+    }
+
+    async fn analyze_with_flags(
+        &self,
+        path: &Path,
+        analyzers: AnalyzerConfig,
+    ) -> Result<coderadar_core::AnalysisResult, String> {
+        if path.is_file() {
+            return self.analyze_single_file(path).await;
+        }
+
+        let mut config = ConfigLoader::load_from_dir(path).map_err(|e| e.to_string())?;
+        config.analyzers = analyzers;
+        let scanner = RepositoryScanner::from_config(path, &config);
+        let scan = scanner.scan().map_err(|e| e.to_string())?;
+
+        let mut parser = ParseEngine::new();
+        let parsed = parser.parse_scan_result(&scan);
+
+        let mut engine = AnalysisEngine::with_options(AnalysisOptions {
+            analyzers: config.analyzers.clone(),
+            embedding: config.embedding.clone(),
+        });
+        Ok(engine.analyze(&scan, &parsed))
     }
 
     async fn analyze_path(&self, path: &Path) -> Result<coderadar_core::AnalysisResult, String> {
@@ -590,6 +665,16 @@ impl McpServer {
         }
 
         Ok(())
+    }
+}
+
+fn parse_review_role(role: Option<&str>) -> ReviewRole {
+    match role.unwrap_or("principal_engineer") {
+        "staff_flutter_engineer" => ReviewRole::StaffFlutterEngineer,
+        "compiler_engineer" => ReviewRole::CompilerEngineer,
+        "security_engineer" => ReviewRole::SecurityEngineer,
+        "architecture_reviewer" => ReviewRole::ArchitectureReviewer,
+        _ => ReviewRole::PrincipalEngineer,
     }
 }
 

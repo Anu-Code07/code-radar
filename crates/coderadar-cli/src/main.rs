@@ -15,10 +15,45 @@ async fn main() -> anyhow::Result<()> {
     match cli.command {
         Commands::Scan { path } => scan::run_scan(&path, &config).await,
         Commands::Review { path } => analyze::run_review(&path, &config).await,
-        Commands::ReviewPr { path } => {
+        Commands::ReviewPr { path, role } => {
             let diff = std::fs::read_to_string(&path)?;
-            println!("PR Review: {} ({} bytes)", path.display(), diff.len());
-            println!("Connect an AI provider for full PR review.");
+            let review_role: coderadar_ai::ReviewRole = role.into();
+            let result =
+                coderadar_ai::review_pr(&config, &diff, review_role, Some(&path.to_string_lossy()))
+                    .await?;
+
+            println!("PR Review — {}", coderadar_ai::role_label(review_role));
+            println!("{}", "=".repeat(40));
+            println!("Summary: {}", result.summary);
+            println!("Confidence: {:.0}%", result.confidence * 100.0);
+            println!();
+
+            if !result.blocking_issues.is_empty() {
+                println!("Blocking issues ({}):", result.blocking_issues.len());
+                for issue in &result.blocking_issues {
+                    println!("  [{}] {} — {}", issue.severity, issue.title, issue.message);
+                }
+                println!();
+            }
+
+            if !result.non_blocking_issues.is_empty() {
+                println!(
+                    "Non-blocking issues ({}):",
+                    result.non_blocking_issues.len()
+                );
+                for issue in &result.non_blocking_issues {
+                    println!("  [{}] {} — {}", issue.severity, issue.title, issue.message);
+                }
+                println!();
+            }
+
+            if !result.suggestions.is_empty() {
+                println!("Suggestions ({}):", result.suggestions.len());
+                for issue in &result.suggestions {
+                    println!("  {} — {}", issue.title, issue.message);
+                }
+            }
+
             Ok(())
         }
         Commands::Duplicate { path } => analyze::run_duplicate(&path, &config).await,

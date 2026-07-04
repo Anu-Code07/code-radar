@@ -1,4 +1,5 @@
 use crate::provider::{AiAnalysisRequest, AiAnalysisResponse, AiProvider, AiReviewRequest};
+use crate::role_prompts::{role_label, role_system_prompt};
 use async_trait::async_trait;
 use coderadar_config::AiConfig;
 use coderadar_core::{CodeRadarError, Issue, ReviewResult};
@@ -103,12 +104,13 @@ impl AiProvider for OllamaProvider {
     }
 
     async fn review(&self, request: &AiReviewRequest) -> Result<ReviewResult, CodeRadarError> {
-        let role = format!("{:?}", request.role);
         let prompt = format!(
-            "You are a {role} reviewing a code change.\n\
+            "{}\n\nYou are reviewing as: {}.\n\
              Analyze this diff and provide blocking issues, non-blocking issues, and suggestions.\n\
              Return JSON with fields: blocking_issues, non_blocking_issues, suggestions, summary, confidence.\n\n\
              Diff:\n```\n{}\n```",
+            role_system_prompt(request.role),
+            role_label(request.role),
             request.diff
         );
 
@@ -222,7 +224,13 @@ impl AiProvider for GroqProvider {
     }
 
     async fn review(&self, request: &AiReviewRequest) -> Result<ReviewResult, CodeRadarError> {
-        let prompt = format!("Review this diff:\n{}", request.diff);
+        let prompt = format!(
+            "{}\n\nRole: {}\nReview this diff and return JSON \
+             (blocking_issues, non_blocking_issues, suggestions, summary, confidence):\n{}",
+            role_system_prompt(request.role),
+            role_label(request.role),
+            request.diff
+        );
         let response = self.chat(&prompt).await?;
         Ok(parse_review_response(&response))
     }

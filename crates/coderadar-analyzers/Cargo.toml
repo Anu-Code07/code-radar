@@ -28,3 +28,11 @@ regex = "1.11"
 tempfile = { workspace = true }
 insta = { workspace = true }
 pretty_assertions = { workspace = true }
+criterion = { workspace = true }
+coderadar-scanner = { workspace = true }
+coderadar-parser = { workspace = true }
+coderadar-config = { workspace = true }
+
+[[bench]]
+name = "analysis"
+harness = false

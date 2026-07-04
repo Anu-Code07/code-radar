@@ -13,6 +13,7 @@ coderadar-config = { workspace = true }
 coderadar-scanner = { workspace = true }
 coderadar-parser = { workspace = true }
 coderadar-analyzers = { workspace = true }
+coderadar-ai = { workspace = true }
 coderadar-reports = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }
