@@ -1,0 +1,26 @@
+[package]
+name = "coderadar-embedding"
+description = "Embedding engine for semantic duplicate detection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+semantic = ["dep:fastembed", "dep:hnsw_rs", "dep:anyhow"]
+
+[dependencies]
+coderadar-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+blake3 = { workspace = true }
+anyhow = { workspace = true, optional = true }
+fastembed = { workspace = true, optional = true }
+hnsw_rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
