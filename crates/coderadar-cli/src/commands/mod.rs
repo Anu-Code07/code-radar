@@ -1,5 +1,6 @@
 //! CodeRadar CLI commands.
 
+pub mod ai;
 pub mod analyze;
 pub mod benchmark;
 pub mod init;
@@ -147,6 +148,57 @@ pub enum Commands {
 
     /// Start MCP server for Claude Desktop / Cursor
     Mcp,
+
+    /// AI-powered reviews (requires [ai] enabled + Groq/Ollama/OpenRouter)
+    Ai {
+        #[command(subcommand)]
+        action: AiCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AiCommands {
+    /// Review UI code against `.coderadar/rules.md` custom rules
+    Rules {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// Detect design system and find non-compliant widgets/components
+    DesignSystem {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Optional hint about your design system (e.g. "Material 3 + Acme tokens")
+        #[arg(long)]
+        hints: Option<String>,
+    },
+
+    /// AI accessibility review for Flutter/React UI
+    Accessibility {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// Find inconsistent UI patterns across components
+    Consistency {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// Inventory and categorize all UI components/widgets
+    Components {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// AI-powered PR review (uses custom rules if present)
+    ReviewPr {
+        /// Path to diff or patch file
+        path: PathBuf,
+        /// Reviewer role: principal, flutter, security, architecture
+        #[arg(long, default_value = "principal")]
+        role: String,
+    },
 }
 
 #[derive(Subcommand, Debug)]

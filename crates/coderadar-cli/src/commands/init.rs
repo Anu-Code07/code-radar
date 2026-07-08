@@ -1,15 +1,21 @@
 use coderadar_config::{ConfigLoader, CodeRadarConfig};
 use coderadar_mcp::McpServer;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub async fn run_init(path: &Path) -> anyhow::Result<()> {
     let config_path = ConfigLoader::init_config(path)?;
+    let rules_path = path.join(".coderadar/rules.md");
     println!("Created configuration at {}", config_path.display());
+    if rules_path.exists() {
+        println!("Created custom rules at {}", rules_path.display());
+        println!("  Edit .coderadar/rules.md to define team standards for AI reviews.");
+    }
     Ok(())
 }
 
 pub async fn run_mcp() -> anyhow::Result<()> {
-    let config = CodeRadarConfig::default();
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let config = ConfigLoader::load_from_dir(&cwd).unwrap_or_default();
     let mut server = McpServer::new(config);
     server.run_stdio().await
 }
@@ -33,9 +39,12 @@ pub async fn run_doctor() -> anyhow::Result<()> {
 
     println!();
     println!("AI Providers:");
+    println!("  - groq (free tier): set CODERADAR_API_KEY, [ai] provider = \"groq\"");
     println!("  - ollama (local): check http://localhost:11434");
-    println!("  - groq: set CODERADAR_API_KEY");
     println!("  - openrouter: set CODERADAR_API_KEY");
+    println!();
+    println!("Custom rules: .coderadar/rules.md (run `coderadar init` to create)");
+    println!("AI commands: coderadar ai rules | design-system | accessibility | consistency");
 
     println!();
     println!("All systems operational.");

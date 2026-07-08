@@ -243,6 +243,62 @@ pub fn list_tools() -> Vec<McpTool> {
             }),
         ),
         tool(
+            "custom_rules_review",
+            "AI review of UI code against .coderadar/rules.md custom team rules",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "design_system_review",
+            "Detect design system and find widgets/components not following it",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" },
+                    "hints": { "type": "string", "description": "Optional design system hint" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "accessibility_review",
+            "AI accessibility (a11y) review for Flutter/React UI",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "ui_consistency_review",
+            "Find inconsistent UI patterns across components",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "component_inventory",
+            "Inventory and categorize all UI components/widgets",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
             "generate_report",
             "Generate analysis report in specified format",
             json!({

@@ -1,7 +1,7 @@
 mod commands;
 
 use clap::Parser;
-use commands::{analyze, benchmark, init, report, scan, CacheAction, Cli, Commands};
+use commands::{analyze, benchmark, init, report, scan, ai::{self, AiAction}, CacheAction, Cli, Commands, AiCommands};
 use coderadar_config::{ConfigLoader, CodeRadarConfig};
 use tracing_subscriber::EnvFilter;
 
@@ -17,8 +17,19 @@ async fn main() -> anyhow::Result<()> {
         Commands::Review { path } => analyze::run_review(&path, &config).await,
         Commands::ReviewPr { path } => {
             let diff = std::fs::read_to_string(&path)?;
-            println!("PR Review: {} ({} bytes)", path.display(), diff.len());
-            println!("Connect an AI provider for full PR review.");
+            if config.ai.enabled {
+                let engine = coderadar_ai::AiEngine::try_new(&config)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                let review = engine
+                    .review_pr(&diff, coderadar_ai::ReviewRole::PrincipalEngineer)
+                    .await
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                ai::print_pr_review_public(&review);
+            } else {
+                println!("PR Review: {} ({} bytes)", path.display(), diff.len());
+                println!("Enable [ai] in coderadar.toml and set CODERADAR_API_KEY for Groq.");
+                println!("Or use: coderadar ai review-pr {}", path.display());
+            }
             Ok(())
         }
         Commands::Duplicate { path } => analyze::run_duplicate(&path, &config).await,
@@ -75,6 +86,34 @@ async fn main() -> anyhow::Result<()> {
         Commands::Benchmark { path } => benchmark::run_benchmark(&path, &config).await,
         Commands::Init { path } => init::run_init(&path).await,
         Commands::Mcp => init::run_mcp().await,
+        Commands::Ai { action } => match action {
+            AiCommands::Rules { path } => {
+                ai::run_ai_command(AiAction::Rules, &path, &config).await
+            }
+            AiCommands::DesignSystem { path, hints } => {
+                ai::run_ai_command(AiAction::DesignSystem { hints }, &path, &config).await
+            }
+            AiCommands::Accessibility { path } => {
+                ai::run_ai_command(AiAction::Accessibility, &path, &config).await
+            }
+            AiCommands::Consistency { path } => {
+                ai::run_ai_command(AiAction::Consistency, &path, &config).await
+            }
+            AiCommands::Components { path } => {
+                ai::run_ai_command(AiAction::Components, &path, &config).await
+            }
+            AiCommands::ReviewPr { path, role } => {
+                ai::run_ai_command(
+                    AiAction::ReviewPr {
+                        diff_path: path.clone(),
+                        role: ai::parse_review_role(&role),
+                    },
+                    path.parent().unwrap_or(&path),
+                    &config,
+                )
+                .await
+            }
+        },
     }
 }
 

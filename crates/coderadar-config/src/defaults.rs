@@ -71,12 +71,16 @@ naming = true
 
 [ai]
 enabled = false
-provider = "ollama"
-model = "llama3.2"
-base_url = "http://localhost:11434"
+provider = "groq"
+model = "llama-3.3-70b-versatile"
+base_url = ""
 api_key_env = "CODERADAR_API_KEY"
 timeout_secs = 120
 max_tokens = 4096
+
+[rules]
+enabled = true
+path = ".coderadar/rules.md"
 
 [embedding]
 enabled = false

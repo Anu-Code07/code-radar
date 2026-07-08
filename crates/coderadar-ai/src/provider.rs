@@ -66,4 +66,7 @@ pub trait AiProvider: Send + Sync {
         language: &str,
         goal: &str,
     ) -> Result<String, CodeRadarError>;
+
+    /// Send a raw prompt and return the model response text.
+    async fn complete(&self, prompt: &str) -> Result<String, CodeRadarError>;
 }

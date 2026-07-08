@@ -16,6 +16,8 @@ pub struct CodeRadarConfig {
     #[serde(default)]
     pub ai: AiConfig,
     #[serde(default)]
+    pub rules: RulesConfig,
+    #[serde(default)]
     pub embedding: EmbeddingConfig,
     #[serde(default)]
     pub cache: CacheConfig,
@@ -204,6 +206,27 @@ impl Default for AiConfig {
             api_key_env: default_api_key_env(),
             timeout_secs: default_timeout(),
             max_tokens: default_max_tokens(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RulesConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default = "default_rules_path")]
+    pub path: String,
+}
+
+fn default_rules_path() -> String {
+    ".coderadar/rules.md".to_string()
+}
+
+impl Default for RulesConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            path: default_rules_path(),
         }
     }
 }

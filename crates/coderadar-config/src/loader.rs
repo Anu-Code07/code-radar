@@ -1,4 +1,5 @@
 use crate::defaults::EXAMPLE_CONFIG;
+use crate::rules::init_rules;
 use crate::schema::CodeRadarConfig;
 use coderadar_core::CodeRadarError;
 use std::path::{Path, PathBuf};
@@ -60,14 +61,17 @@ impl ConfigLoader {
     /// Write example configuration to a directory.
     pub fn init_config(root: &Path) -> Result<PathBuf, ConfigError> {
         let config_path = root.join("coderadar.toml");
-        if config_path.exists() {
-            return Ok(config_path);
+        if !config_path.exists() {
+            std::fs::write(&config_path, EXAMPLE_CONFIG).map_err(|source| ConfigError::Write {
+                path: config_path.clone(),
+                source,
+            })?;
+            info!(path = %config_path.display(), "created coderadar.toml");
         }
-        std::fs::write(&config_path, EXAMPLE_CONFIG).map_err(|source| ConfigError::Write {
-            path: config_path.clone(),
-            source,
-        })?;
-        info!(path = %config_path.display(), "created coderadar.toml");
+
+        let rules_path = init_rules(root)?;
+        info!(path = %rules_path.display(), "created custom rules file");
+
         Ok(config_path)
     }
 

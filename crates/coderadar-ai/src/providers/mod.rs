@@ -1,4 +1,5 @@
 use crate::provider::{AiAnalysisRequest, AiAnalysisResponse, AiProvider, AiReviewRequest};
+use crate::response::{parse_ai_response, parse_review_response};
 use async_trait::async_trait;
 use coderadar_config::AiConfig;
 use coderadar_core::{CodeRadarError, Issue, ReviewResult};
@@ -136,6 +137,10 @@ impl AiProvider for OllamaProvider {
         );
         self.chat(&prompt).await
     }
+
+    async fn complete(&self, prompt: &str) -> Result<String, CodeRadarError> {
+        self.chat(prompt).await
+    }
 }
 
 /// Groq cloud LLM provider.
@@ -215,7 +220,19 @@ impl AiProvider for GroqProvider {
     }
 
     async fn review(&self, request: &AiReviewRequest) -> Result<ReviewResult, CodeRadarError> {
-        let prompt = format!("Review this diff:\n{}", request.diff);
+        let role = format!("{:?}", request.role);
+        let rules_context = request
+            .context
+            .as_deref()
+            .map(|c| format!("\n\nTeam rules:\n{c}"))
+            .unwrap_or_default();
+        let prompt = format!(
+            "You are a {role} reviewing a code change.\n\
+             Return JSON: blocking_issues, non_blocking_issues, suggestions, summary, confidence.\n\
+             Each issue: title, message, severity, rule_id, file_path, line, suggestion.{rules_context}\n\n\
+             Diff:\n```\n{}\n```",
+            request.diff
+        );
         let response = self.chat(&prompt).await?;
         Ok(parse_review_response(&response))
     }
@@ -233,6 +250,10 @@ impl AiProvider for GroqProvider {
     ) -> Result<String, CodeRadarError> {
         let prompt = format!("Refactor this {language} code ({goal}):\n{code}");
         self.chat(&prompt).await
+    }
+
+    async fn complete(&self, prompt: &str) -> Result<String, CodeRadarError> {
+        self.chat(prompt).await
     }
 }
 
@@ -298,10 +319,20 @@ impl AiProvider for OpenRouterProvider {
     }
 
     async fn review(&self, request: &AiReviewRequest) -> Result<ReviewResult, CodeRadarError> {
-        Ok(ReviewResult {
-            summary: format!("Review of diff ({} bytes)", request.diff.len()),
-            ..Default::default()
-        })
+        let role = format!("{:?}", request.role);
+        let rules_context = request
+            .context
+            .as_deref()
+            .map(|c| format!("\n\nTeam rules:\n{c}"))
+            .unwrap_or_default();
+        let prompt = format!(
+            "You are a {role} reviewing a code change.\n\
+             Return JSON: blocking_issues, non_blocking_issues, suggestions, summary, confidence.\n{rules_context}\n\n\
+             Diff:\n```\n{}\n```",
+            request.diff
+        );
+        let response = self.complete(&prompt).await?;
+        Ok(parse_review_response(&response))
     }
 
     async fn explain_issue(&self, issue: &Issue, _code: &str) -> Result<String, CodeRadarError> {
@@ -311,43 +342,32 @@ impl AiProvider for OpenRouterProvider {
     async fn generate_refactor(
         &self,
         code: &str,
-        _language: &str,
-        _goal: &str,
+        language: &str,
+        goal: &str,
     ) -> Result<String, CodeRadarError> {
-        Ok(code.to_string())
-    }
-}
-
-fn parse_ai_response(response: &str) -> AiAnalysisResponse {
-    if let Ok(parsed) = serde_json::from_str::<AiAnalysisResponse>(response) {
-        return parsed;
+        let prompt = format!("Refactor this {language} code ({goal}):\n{code}");
+        self.complete(&prompt).await
     }
 
-    if let Some(json_start) = response.find('{') {
-        if let Some(json_end) = response.rfind('}') {
-            let json_str = &response[json_start..=json_end];
-            if let Ok(parsed) = serde_json::from_str::<AiAnalysisResponse>(json_str) {
-                return parsed;
-            }
-        }
-    }
+    async fn complete(&self, prompt: &str) -> Result<String, CodeRadarError> {
+        let client = Client::new();
+        let body = serde_json::json!({
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}]
+        });
 
-    AiAnalysisResponse {
-        issues: Vec::new(),
-        summary: response.to_string(),
-        confidence: 0.5,
-        refactoring_suggestion: None,
-    }
-}
+        let response = client
+            .post("https://openrouter.ai/api/v1/chat/completions")
+            .header("Authorization", format!("Bearer {}", self.api_key))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| CodeRadarError::AiProvider(e.to_string()))?;
 
-fn parse_review_response(response: &str) -> ReviewResult {
-    if let Ok(parsed) = serde_json::from_str::<ReviewResult>(response) {
-        return parsed;
-    }
-
-    ReviewResult {
-        summary: response.to_string(),
-        confidence: 0.5,
-        ..Default::default()
+        let json: serde_json::Value = response.json().await.map_err(|e| CodeRadarError::AiProvider(e.to_string()))?;
+        json.pointer("/choices/0/message/content")
+            .and_then(|c| c.as_str())
+            .map(|s| s.to_string())
+            .ok_or_else(|| CodeRadarError::AiProvider("OpenRouter response missing content".into()))
     }
 }

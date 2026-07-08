@@ -1,3 +1,7 @@
+use crate::ai_helpers::{
+    ai_engine, find_issue_in_result, load_config_for_path, load_parsed_for_path,
+    parse_role, repo_root, review_result_json, task_result_json,
+};
 use crate::protocol::{
     error_codes, JsonRpcRequest, JsonRpcResponse, ServerCapabilities, ServerInfo, ToolsCapability,
     PROTOCOL_VERSION,
@@ -138,6 +142,11 @@ impl McpServer {
             "react_clean_arch_review" => self.tool_react_clean_arch_review(args).await,
             "generate_refactor" => self.tool_generate_refactor(args).await,
             "explain_issue" => self.tool_explain_issue(args).await,
+            "custom_rules_review" => self.tool_custom_rules_review(args).await,
+            "design_system_review" => self.tool_design_system_review(args).await,
+            "accessibility_review" => self.tool_accessibility_review(args).await,
+            "ui_consistency_review" => self.tool_ui_consistency_review(args).await,
+            "component_inventory" => self.tool_component_inventory(args).await,
             "find_dead_code" => self.tool_find_dead_code(args).await,
             _ => Err(format!("Unknown tool: {name}")),
         }
@@ -328,13 +337,26 @@ impl McpServer {
             return Err("Either 'diff' or 'path' parameter is required".to_string());
         };
 
-        Ok(json!({
-            "summary": format!("PR review of {} bytes of diff", diff.len()),
-            "blocking_issues": [],
-            "non_blocking_issues": [],
-            "suggestions": [],
-            "note": "Connect an AI provider for full PR review capabilities"
-        }))
+        let role = parse_role(args.get("role").and_then(|r| r.as_str()));
+        let config = if let Some(path) = args.get("repo_path").and_then(|p| p.as_str()) {
+            load_config_for_path(Path::new(path))
+        } else {
+            self.config.clone()
+        };
+
+        if !config.ai.enabled {
+            return Ok(json!({
+                "summary": format!("PR review of {} bytes of diff", diff.len()),
+                "blocking_issues": [],
+                "non_blocking_issues": [],
+                "suggestions": [],
+                "note": "AI is disabled. Set [ai] enabled = true in coderadar.toml and CODERADAR_API_KEY for Groq."
+            }));
+        }
+
+        let engine = ai_engine(&config)?;
+        let review = engine.review_pr(&diff, role).await.map_err(|e| e.to_string())?;
+        Ok(review_result_json(&review))
     }
 
     async fn tool_review_function(&self, args: &Value) -> Result<Value, String> {
@@ -514,14 +536,31 @@ impl McpServer {
             .and_then(|g| g.as_str())
             .ok_or("goal is required")?;
 
+        let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let language = coderadar_core::Language::from_path(&path)
+            .map(|l| format!("{l:?}"))
+            .unwrap_or_else(|| "unknown".to_string());
+
+        let config = load_config_for_path(&path);
+        if !config.ai.enabled {
+            return Ok(json!({
+                "path": path.to_string_lossy(),
+                "goal": goal,
+                "suggestion": format!("Consider refactoring to achieve: {goal}"),
+                "note": "AI is disabled. Set [ai] enabled = true in coderadar.toml and CODERADAR_API_KEY for Groq."
+            }));
+        }
+
+        let engine = ai_engine(&config)?;
+        let suggestion = engine
+            .generate_refactor(&content, &language, goal)
+            .await
+            .map_err(|e| e.to_string())?;
+
         Ok(json!({
             "path": path.to_string_lossy(),
             "goal": goal,
-            "suggestion": format!(
-                "Consider refactoring '{}' to achieve: {goal}",
-                path.display()
-            ),
-            "note": "Connect an AI provider for automated refactoring"
+            "suggestion": suggestion
         }))
     }
 
@@ -531,23 +570,99 @@ impl McpServer {
             .get("rule_id")
             .and_then(|r| r.as_str())
             .ok_or("rule_id is required")?;
+        let line = args.get("line").and_then(|l| l.as_u64());
 
+        let config = load_config_for_path(&path);
         let result = self.analyze_path(&path).await?;
-        let issue = result
-            .issues
-            .iter()
-            .find(|i| i.rule_id == rule_id)
+        let issue = find_issue_in_result(&result.issues, rule_id, line)
             .ok_or_else(|| format!("Issue with rule '{rule_id}' not found"))?;
+
+        let content = std::fs::read_to_string(&path).unwrap_or_default();
+
+        if !config.ai.enabled {
+            return Ok(json!({
+                "issue": issue,
+                "explanation": format!(
+                    "{}: {}. {}",
+                    issue.title,
+                    issue.message,
+                    issue.suggestion.as_deref().unwrap_or("No suggestion available.")
+                ),
+                "note": "AI is disabled. Set [ai] enabled = true in coderadar.toml and CODERADAR_API_KEY for Groq."
+            }));
+        }
+
+        let engine = ai_engine(&config)?;
+        let explanation = engine
+            .explain_issue(issue, &content)
+            .await
+            .map_err(|e| e.to_string())?;
 
         Ok(json!({
             "issue": issue,
-            "explanation": format!(
-                "{}: {}. {}",
-                issue.title,
-                issue.message,
-                issue.suggestion.as_deref().unwrap_or("No suggestion available.")
-            )
+            "explanation": explanation
         }))
+    }
+
+    async fn tool_custom_rules_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let config = load_config_for_path(&path);
+        let engine = ai_engine(&config)?;
+        let files = load_parsed_for_path(&path, &config).await?;
+        let result = engine
+            .custom_rules_review(repo_root(&path), &files)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(task_result_json(&result))
+    }
+
+    async fn tool_design_system_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let hints = args.get("hints").and_then(|h| h.as_str());
+        let config = load_config_for_path(&path);
+        let engine = ai_engine(&config)?;
+        let files = load_parsed_for_path(&path, &config).await?;
+        let result = engine
+            .design_system_review(&files, hints)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(task_result_json(&result))
+    }
+
+    async fn tool_accessibility_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let config = load_config_for_path(&path);
+        let engine = ai_engine(&config)?;
+        let files = load_parsed_for_path(&path, &config).await?;
+        let result = engine
+            .accessibility_review(&files)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(task_result_json(&result))
+    }
+
+    async fn tool_ui_consistency_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let config = load_config_for_path(&path);
+        let engine = ai_engine(&config)?;
+        let files = load_parsed_for_path(&path, &config).await?;
+        let result = engine
+            .ui_consistency_review(&files)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(task_result_json(&result))
+    }
+
+    async fn tool_component_inventory(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let config = load_config_for_path(&path);
+        let engine = ai_engine(&config)?;
+        let files = load_parsed_for_path(&path, &config).await?;
+        let result = engine
+            .component_inventory(&files)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(task_result_json(&result))
     }
 
     async fn tool_find_dead_code(&self, args: &Value) -> Result<Value, String> {
@@ -781,6 +896,6 @@ mod tests {
         let response = server.handle_request(request).await;
         let result = response.result.unwrap();
         let tools = result.get("tools").unwrap().as_array().unwrap();
-        assert!(tools.len() >= 21);
+        assert!(tools.len() >= 27);
     }
 }
