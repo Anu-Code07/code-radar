@@ -1,0 +1,9 @@
+/target/
+**/*.rs.bk
+Cargo.lock
+.coderadar-cache/
+*.sarif
+*.html
+.DS_Store
+.idea/
+.vscode/
