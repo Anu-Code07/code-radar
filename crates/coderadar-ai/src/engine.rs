@@ -1,5 +1,7 @@
 use crate::prompts::{
-    accessibility_prompt, component_inventory_prompt, custom_rules_prompt, design_system_prompt,
+    accessibility_prompt, api_usage_prompt, component_inventory_prompt, custom_rules_prompt,
+    design_system_prompt, error_states_prompt, i18n_prompt, navigation_prompt, performance_prompt,
+    responsive_prompt, security_ui_prompt, state_management_prompt, test_gap_prompt,
     ui_consistency_prompt,
 };
 use crate::provider::{AiReviewRequest, ReviewRole};
@@ -7,7 +9,10 @@ use crate::registry::AiProviderRegistry;
 use crate::response::{
     ai_payloads_to_issues, parse_ai_task_response, AiTaskResponse,
 };
-use crate::ui_files::{batch_snippets, collect_ui_snippets, UiFileSnippet};
+use crate::ui_files::{
+    batch_snippets, collect_navigation_snippets, collect_state_snippets, collect_test_snippets,
+    collect_ui_snippets, UiFileSnippet,
+};
 use coderadar_config::{load_project_rules, CodeRadarConfig, ProjectRules};
 use coderadar_core::{CodeRadarError, Issue, ParsedFile, ReviewResult};
 use std::sync::Arc;
@@ -162,6 +167,92 @@ impl AiEngine {
         .await
     }
 
+    pub async fn i18n_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        self.run_ui_task(files, i18n_prompt, "coderadar/ai/i18n", None).await
+    }
+
+    pub async fn performance_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        self.run_ui_task(files, performance_prompt, "coderadar/ai/performance", None).await
+    }
+
+    pub async fn responsive_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        self.run_ui_task(files, responsive_prompt, "coderadar/ai/responsive", None).await
+    }
+
+    pub async fn error_states_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        self.run_ui_task(files, error_states_prompt, "coderadar/ai/error-states", None).await
+    }
+
+    pub async fn navigation_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        let snippets = merge_unique(collect_ui_snippets(files), collect_navigation_snippets(files));
+        self.run_snippet_task(
+            snippets,
+            navigation_prompt,
+            "coderadar/ai/navigation",
+            None,
+            "No navigation or UI files found to review.",
+        )
+        .await
+    }
+
+    pub async fn state_management_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        let snippets = merge_unique(collect_ui_snippets(files), collect_state_snippets(files));
+        self.run_snippet_task(
+            snippets,
+            state_management_prompt,
+            "coderadar/ai/state-management",
+            None,
+            "No UI or state-management files found to review.",
+        )
+        .await
+    }
+
+    pub async fn security_ui_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        self.run_ui_task(files, security_ui_prompt, "coderadar/ai/security-ui", None).await
+    }
+
+    pub async fn api_usage_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        self.run_ui_task(files, api_usage_prompt, "coderadar/ai/api-usage", None).await
+    }
+
+    pub async fn test_gap_review(&self, files: &[ParsedFile]) -> Result<AiTaskResult, CodeRadarError> {
+        let ui = collect_ui_snippets(files);
+        let tests = collect_test_snippets(files);
+
+        if ui.is_empty() {
+            return Ok(empty_result(
+                "No UI files found to compare against tests.",
+                None,
+            ));
+        }
+
+        let provider = self.require_ai()?;
+        let ui_batches = batch_snippets(&ui);
+        let mut merged = AiTaskResponse {
+            summary: String::new(),
+            confidence: 0.0,
+            detected_design_system: None,
+            theme_tokens: Vec::new(),
+            issues: Vec::new(),
+        };
+
+        for batch in &ui_batches {
+            let prompt = test_gap_prompt(batch, &tests);
+            let response = provider.complete(&prompt).await?;
+            merge_task_response(&mut merged, parse_ai_task_response(&response));
+        }
+
+        Ok(AiTaskResult {
+            summary: merged.summary,
+            confidence: merged.confidence,
+            detected_design_system: merged.detected_design_system,
+            theme_tokens: merged.theme_tokens,
+            issues: ai_payloads_to_issues(&merged.issues, "coderadar/ai/test-gaps"),
+            files_reviewed: ui.len(),
+            rules_path: None,
+        })
+    }
+
     fn load_rules(&self, root: &std::path::Path) -> Option<ProjectRules> {
         if !self.config.rules.enabled {
             return None;
@@ -179,21 +270,33 @@ impl AiEngine {
     where
         F: Fn(&[UiFileSnippet]) -> String,
     {
-        let provider = self.require_ai()?;
         let snippets = collect_ui_snippets(files);
+        self.run_snippet_task(
+            snippets,
+            prompt_fn,
+            rule_prefix,
+            rules_path,
+            "No UI files (Flutter widgets or React components) found to review.",
+        )
+        .await
+    }
 
+    async fn run_snippet_task<F>(
+        &self,
+        snippets: Vec<UiFileSnippet>,
+        prompt_fn: F,
+        rule_prefix: &str,
+        rules_path: Option<String>,
+        empty_message: &str,
+    ) -> Result<AiTaskResult, CodeRadarError>
+    where
+        F: Fn(&[UiFileSnippet]) -> String,
+    {
         if snippets.is_empty() {
-            return Ok(AiTaskResult {
-                summary: "No UI files (Flutter widgets or React components) found to review.".into(),
-                confidence: 1.0,
-                detected_design_system: None,
-                theme_tokens: Vec::new(),
-                issues: Vec::new(),
-                files_reviewed: 0,
-                rules_path,
-            });
+            return Ok(empty_result(empty_message, rules_path));
         }
 
+        let provider = self.require_ai()?;
         let batches = batch_snippets(&snippets);
         let mut merged = AiTaskResponse {
             summary: String::new(),
@@ -206,17 +309,7 @@ impl AiEngine {
         for batch in &batches {
             let prompt = prompt_fn(batch);
             let response = provider.complete(&prompt).await?;
-            let parsed = parse_ai_task_response(&response);
-
-            if merged.summary.is_empty() {
-                merged.summary = parsed.summary;
-            }
-            merged.confidence = merged.confidence.max(parsed.confidence);
-            if merged.detected_design_system.is_none() {
-                merged.detected_design_system = parsed.detected_design_system;
-            }
-            merged.theme_tokens.extend(parsed.theme_tokens);
-            merged.issues.extend(parsed.issues);
+            merge_task_response(&mut merged, parse_ai_task_response(&response));
         }
 
         let issues = ai_payloads_to_issues(&merged.issues, rule_prefix);
@@ -231,6 +324,40 @@ impl AiEngine {
             rules_path,
         })
     }
+}
+
+fn empty_result(message: &str, rules_path: Option<String>) -> AiTaskResult {
+    AiTaskResult {
+        summary: message.into(),
+        confidence: 1.0,
+        detected_design_system: None,
+        theme_tokens: Vec::new(),
+        issues: Vec::new(),
+        files_reviewed: 0,
+        rules_path,
+    }
+}
+
+fn merge_task_response(merged: &mut AiTaskResponse, parsed: AiTaskResponse) {
+    if merged.summary.is_empty() {
+        merged.summary = parsed.summary;
+    }
+    merged.confidence = merged.confidence.max(parsed.confidence);
+    if merged.detected_design_system.is_none() {
+        merged.detected_design_system = parsed.detected_design_system;
+    }
+    merged.theme_tokens.extend(parsed.theme_tokens);
+    merged.issues.extend(parsed.issues);
+}
+
+fn merge_unique(a: Vec<UiFileSnippet>, b: Vec<UiFileSnippet>) -> Vec<UiFileSnippet> {
+    let mut out = a;
+    for snippet in b {
+        if !out.iter().any(|s| s.path == snippet.path) {
+            out.push(snippet);
+        }
+    }
+    out
 }
 
 pub fn merge_review_with_rules_hint(result: &ReviewResult, rules: Option<&ProjectRules>) -> ReviewResult {

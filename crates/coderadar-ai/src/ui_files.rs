@@ -3,7 +3,7 @@ use coderadar_core::ParsedFile;
 const MAX_SNIPPET_CHARS: usize = 2_500;
 const MAX_FILES_PER_BATCH: usize = 6;
 
-/// A UI source file snippet sent to the AI for review.
+/// A source file snippet sent to the AI for review.
 #[derive(Debug, Clone)]
 pub struct UiFileSnippet {
     pub path: String,
@@ -14,20 +14,46 @@ pub struct UiFileSnippet {
 
 /// Collect Flutter/React UI files suitable for design-system and rules review.
 pub fn collect_ui_snippets(files: &[ParsedFile]) -> Vec<UiFileSnippet> {
+    collect_snippets(files, is_ui_file)
+}
+
+/// Collect state-management files (BLoC, Riverpod, Redux, Zustand).
+pub fn collect_state_snippets(files: &[ParsedFile]) -> Vec<UiFileSnippet> {
+    collect_snippets(files, is_state_file)
+}
+
+/// Collect test files for gap analysis.
+pub fn collect_test_snippets(files: &[ParsedFile]) -> Vec<UiFileSnippet> {
+    collect_snippets(files, is_test_file)
+}
+
+/// Collect route/navigation configuration files.
+pub fn collect_navigation_snippets(files: &[ParsedFile]) -> Vec<UiFileSnippet> {
+    collect_snippets(files, is_navigation_file)
+}
+
+fn collect_snippets(
+    files: &[ParsedFile],
+    filter: fn(&ParsedFile) -> bool,
+) -> Vec<UiFileSnippet> {
     files
         .iter()
-        .filter(|f| is_ui_file(f))
-        .map(|f| UiFileSnippet {
-            path: f.path.clone(),
-            language: format!("{:?}", f.language).to_lowercase(),
-            content: truncate(&f.content, MAX_SNIPPET_CHARS),
-            component_names: f
-                .extracted_units
-                .iter()
-                .map(|u| u.name.clone())
-                .collect(),
-        })
+        .filter(|f| filter(f))
+        .map(to_snippet)
         .collect()
+}
+
+fn to_snippet(f: &ParsedFile) -> UiFileSnippet {
+    UiFileSnippet {
+        path: f.path.clone(),
+        language: format!("{:?}", f.language).to_lowercase(),
+        content: truncate(&f.content, MAX_SNIPPET_CHARS),
+        component_names: f
+            .extracted_units
+            .iter()
+            .map(|u| u.name.clone())
+            .collect(),
+    }
 }
 
 pub fn batch_snippets(snippets: &[UiFileSnippet]) -> Vec<Vec<UiFileSnippet>> {
@@ -78,6 +104,41 @@ fn is_ui_file(file: &ParsedFile) -> bool {
         }
         _ => false,
     }
+}
+
+fn is_state_file(file: &ParsedFile) -> bool {
+    let path_lower = file.path.to_lowercase();
+    let content = &file.content;
+
+    path_lower.contains("/bloc/")
+        || path_lower.contains("/cubit/")
+        || path_lower.contains("/riverpod/")
+        || path_lower.contains("/providers/")
+        || path_lower.contains("/store/")
+        || path_lower.contains("/redux/")
+        || content.contains("extends Bloc<")
+        || content.contains("extends Cubit<")
+        || content.contains("@riverpod")
+        || content.contains("StateNotifier")
+        || content.contains("createSlice")
+        || content.contains("useStore")
+}
+
+fn is_navigation_file(file: &ParsedFile) -> bool {
+    let path_lower = file.path.to_lowercase();
+    path_lower.contains("route")
+        || path_lower.contains("router")
+        || path_lower.contains("navigation")
+}
+
+fn is_test_file(file: &ParsedFile) -> bool {
+    let path_lower = file.path.to_lowercase();
+    path_lower.contains("_test.")
+        || path_lower.contains(".test.")
+        || path_lower.contains(".spec.")
+        || path_lower.contains("/test/")
+        || path_lower.contains("/tests/")
+        || path_lower.contains("/__tests__/")
 }
 
 fn truncate(content: &str, max: usize) -> String {

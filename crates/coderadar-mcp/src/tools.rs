@@ -299,6 +299,105 @@ pub fn list_tools() -> Vec<McpTool> {
             }),
         ),
         tool(
+            "i18n_review",
+            "Find hardcoded strings and localization/i18n issues",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "performance_review",
+            "AI UI performance review (rebuilds, heavy build, missing memo)",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "responsive_review",
+            "Find responsive layout issues and hardcoded dimensions",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "error_states_review",
+            "Find missing loading, error, and empty UI states",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "navigation_review",
+            "Review navigation patterns and route anti-patterns",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "state_management_review",
+            "Review BLoC/Riverpod/Redux state management in UI and state files",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "security_ui_review",
+            "Find UI security issues (PII, tokens, sensitive data in widgets)",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "api_usage_review",
+            "Find API integration anti-patterns in presentation layer",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "test_gap_review",
+            "Find widgets/components missing tests or shallow test coverage",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
             "generate_report",
             "Generate analysis report in specified format",
             json!({

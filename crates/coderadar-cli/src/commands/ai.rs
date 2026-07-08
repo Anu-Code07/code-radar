@@ -50,6 +50,42 @@ pub async fn run_ai_command(
             let review = engine.review_pr(&diff, role).await?;
             print_pr_review(&review);
         }
+        AiAction::I18n => {
+            let result = engine.i18n_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("i18n / Localization Review", &result);
+        }
+        AiAction::Performance => {
+            let result = engine.performance_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("UI Performance Review", &result);
+        }
+        AiAction::Responsive => {
+            let result = engine.responsive_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("Responsive Layout Review", &result);
+        }
+        AiAction::ErrorStates => {
+            let result = engine.error_states_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("Error / Loading / Empty States Review", &result);
+        }
+        AiAction::Navigation => {
+            let result = engine.navigation_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("Navigation Review", &result);
+        }
+        AiAction::StateManagement => {
+            let result = engine.state_management_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("State Management Review", &result);
+        }
+        AiAction::SecurityUi => {
+            let result = engine.security_ui_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("UI Security Review", &result);
+        }
+        AiAction::ApiUsage => {
+            let result = engine.api_usage_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("API Usage Review", &result);
+        }
+        AiAction::TestGaps => {
+            let result = engine.test_gap_review(&load_parsed_files(path, config).await?).await?;
+            print_ai_result("Test Gap Analysis", &result);
+        }
     }
 
     Ok(())
@@ -63,6 +99,15 @@ pub enum AiAction {
     Consistency,
     Components,
     ReviewPr { diff_path: PathBuf, role: ReviewRole },
+    I18n,
+    Performance,
+    Responsive,
+    ErrorStates,
+    Navigation,
+    StateManagement,
+    SecurityUi,
+    ApiUsage,
+    TestGaps,
 }
 
 fn repo_root(path: &Path) -> &Path {

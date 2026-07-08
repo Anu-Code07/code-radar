@@ -113,6 +113,33 @@ async fn main() -> anyhow::Result<()> {
                 )
                 .await
             }
+            AiCommands::I18n { path } => {
+                ai::run_ai_command(AiAction::I18n, &path, &config).await
+            }
+            AiCommands::Performance { path } => {
+                ai::run_ai_command(AiAction::Performance, &path, &config).await
+            }
+            AiCommands::Responsive { path } => {
+                ai::run_ai_command(AiAction::Responsive, &path, &config).await
+            }
+            AiCommands::ErrorStates { path } => {
+                ai::run_ai_command(AiAction::ErrorStates, &path, &config).await
+            }
+            AiCommands::Navigation { path } => {
+                ai::run_ai_command(AiAction::Navigation, &path, &config).await
+            }
+            AiCommands::StateManagement { path } => {
+                ai::run_ai_command(AiAction::StateManagement, &path, &config).await
+            }
+            AiCommands::SecurityUi { path } => {
+                ai::run_ai_command(AiAction::SecurityUi, &path, &config).await
+            }
+            AiCommands::ApiUsage { path } => {
+                ai::run_ai_command(AiAction::ApiUsage, &path, &config).await
+            }
+            AiCommands::TestGaps { path } => {
+                ai::run_ai_command(AiAction::TestGaps, &path, &config).await
+            }
         },
     }
 }

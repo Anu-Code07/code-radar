@@ -44,7 +44,7 @@ pub async fn run_doctor() -> anyhow::Result<()> {
     println!("  - openrouter: set CODERADAR_API_KEY");
     println!();
     println!("Custom rules: .coderadar/rules.md (run `coderadar init` to create)");
-    println!("AI commands: coderadar ai rules | design-system | accessibility | consistency");
+    println!("AI commands: coderadar ai rules | design-system | i18n | performance | test-gaps | ...");
 
     println!();
     println!("All systems operational.");

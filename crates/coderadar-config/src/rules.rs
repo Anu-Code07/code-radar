@@ -45,6 +45,20 @@ Edit this file to match your team's standards.
 
 - Flutter widgets: `PascalCase` ending in descriptive suffix (`LoginPage`, `UserCard`).
 - React components: `PascalCase` file names matching the default export.
+
+## i18n / Localization
+
+- No hardcoded user-visible strings — use `AppLocalizations`, `intl`, or `t()`.
+- Dates and currency must use locale formatters.
+
+## Performance
+
+- No heavy work inside `build()` or render.
+- Lists with 20+ items must use `ListView.builder` or virtualization.
+
+## Error States
+
+- Every async UI flow must show loading, error (with retry), and empty states.
 "#;
 
 /// Resolve and load project rules from disk.

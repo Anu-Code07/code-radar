@@ -199,6 +199,60 @@ pub enum AiCommands {
         #[arg(long, default_value = "principal")]
         role: String,
     },
+
+    /// Find hardcoded strings and i18n issues
+    I18n {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// UI performance anti-patterns (rebuilds, heavy build, missing memo)
+    Performance {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// Responsive layout issues (hardcoded sizes, missing breakpoints)
+    Responsive {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// Missing loading/error/empty states
+    ErrorStates {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// Navigation anti-patterns (routes, deep links, guards)
+    Navigation {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// State management issues in UI and bloc/provider files
+    StateManagement {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// UI security issues (PII, tokens in widgets)
+    SecurityUi {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// API calls and integration issues in presentation layer
+    ApiUsage {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
+    /// Find widgets/components missing tests
+    TestGaps {
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
 }
 
 #[derive(Subcommand, Debug)]

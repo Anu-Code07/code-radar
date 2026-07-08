@@ -147,6 +147,15 @@ impl McpServer {
             "accessibility_review" => self.tool_accessibility_review(args).await,
             "ui_consistency_review" => self.tool_ui_consistency_review(args).await,
             "component_inventory" => self.tool_component_inventory(args).await,
+            "i18n_review" => self.tool_i18n_review(args).await,
+            "performance_review" => self.tool_performance_review(args).await,
+            "responsive_review" => self.tool_responsive_review(args).await,
+            "error_states_review" => self.tool_error_states_review(args).await,
+            "navigation_review" => self.tool_navigation_review(args).await,
+            "state_management_review" => self.tool_state_management_review(args).await,
+            "security_ui_review" => self.tool_security_ui_review(args).await,
+            "api_usage_review" => self.tool_api_usage_review(args).await,
+            "test_gap_review" => self.tool_test_gap_review(args).await,
             "find_dead_code" => self.tool_find_dead_code(args).await,
             _ => Err(format!("Unknown tool: {name}")),
         }
@@ -665,6 +674,62 @@ impl McpServer {
         Ok(task_result_json(&result))
     }
 
+    async fn tool_i18n_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::I18n).await
+    }
+
+    async fn tool_performance_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::Performance).await
+    }
+
+    async fn tool_responsive_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::Responsive).await
+    }
+
+    async fn tool_error_states_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::ErrorStates).await
+    }
+
+    async fn tool_navigation_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::Navigation).await
+    }
+
+    async fn tool_state_management_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::StateManagement).await
+    }
+
+    async fn tool_security_ui_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::SecurityUi).await
+    }
+
+    async fn tool_api_usage_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::ApiUsage).await
+    }
+
+    async fn tool_test_gap_review(&self, args: &Value) -> Result<Value, String> {
+        self.run_ai_task_kind(args, AiTaskKind::TestGaps).await
+    }
+
+    async fn run_ai_task_kind(&self, args: &Value, kind: AiTaskKind) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let config = load_config_for_path(&path);
+        let engine = ai_engine(&config)?;
+        let files = load_parsed_for_path(&path, &config).await?;
+        let result = match kind {
+            AiTaskKind::I18n => engine.i18n_review(&files).await,
+            AiTaskKind::Performance => engine.performance_review(&files).await,
+            AiTaskKind::Responsive => engine.responsive_review(&files).await,
+            AiTaskKind::ErrorStates => engine.error_states_review(&files).await,
+            AiTaskKind::Navigation => engine.navigation_review(&files).await,
+            AiTaskKind::StateManagement => engine.state_management_review(&files).await,
+            AiTaskKind::SecurityUi => engine.security_ui_review(&files).await,
+            AiTaskKind::ApiUsage => engine.api_usage_review(&files).await,
+            AiTaskKind::TestGaps => engine.test_gap_review(&files).await,
+        }
+        .map_err(|e| e.to_string())?;
+        Ok(task_result_json(&result))
+    }
+
     async fn tool_find_dead_code(&self, args: &Value) -> Result<Value, String> {
         let path = get_path_arg(args)?;
         let result = self.analyze_path(&path).await?;
@@ -851,6 +916,18 @@ impl McpServer {
     }
 }
 
+enum AiTaskKind {
+    I18n,
+    Performance,
+    Responsive,
+    ErrorStates,
+    Navigation,
+    StateManagement,
+    SecurityUi,
+    ApiUsage,
+    TestGaps,
+}
+
 fn get_path_arg(args: &Value) -> Result<PathBuf, String> {
     args.get("path")
         .and_then(|p| p.as_str())
@@ -896,6 +973,6 @@ mod tests {
         let response = server.handle_request(request).await;
         let result = response.result.unwrap();
         let tools = result.get("tools").unwrap().as_array().unwrap();
-        assert!(tools.len() >= 27);
+        assert!(tools.len() >= 36);
     }
 }
