@@ -18,6 +18,7 @@ pub enum IssueCategory {
     Naming,
     Syntax,
     Flutter,
+    React,
     SemanticDuplicate,
     AiReview,
     UnusedImport,

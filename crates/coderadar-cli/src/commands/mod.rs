@@ -73,6 +73,13 @@ pub enum Commands {
         path: PathBuf,
     },
 
+    /// React/TypeScript frontend analysis
+    React {
+        /// Repository or file path
+        #[arg(default_value = ".")]
+        path: PathBuf,
+    },
+
     /// Analyze code complexity
     Complexity {
         /// Repository or file path

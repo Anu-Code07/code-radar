@@ -66,6 +66,7 @@ complexity = true
 performance = true
 code_smells = true
 flutter = true
+react = true
 naming = true
 
 [ai]

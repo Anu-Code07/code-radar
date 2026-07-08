@@ -97,7 +97,73 @@ pub fn list_tools() -> Vec<McpTool> {
         ),
         tool(
             "flutter_review",
-            "Flutter-specific analysis (widgets, BLoC, Clean Architecture)",
+            "Flutter-specific analysis (widgets, BLoC, Riverpod, Clean Architecture)",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "flutter_clean_arch_review",
+            "Detect Flutter Clean Architecture layer violations (presentation/domain/data)",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "flutter_bloc_review",
+            "Detect BLoC/Cubit pattern violations in Flutter projects",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "flutter_riverpod_review",
+            "Detect Riverpod provider and state management violations",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "react_review",
+            "React/TypeScript frontend analysis (components, hooks, patterns)",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "react_hooks_review",
+            "Detect React Rules of Hooks violations and hook anti-patterns",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Repository or file path" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "react_clean_arch_review",
+            "Detect React feature-sliced / clean architecture violations",
             json!({
                 "type": "object",
                 "properties": {

@@ -24,6 +24,7 @@ async fn main() -> anyhow::Result<()> {
         Commands::Duplicate { path } => analyze::run_duplicate(&path, &config).await,
         Commands::Architecture { path } => analyze::run_architecture(&path, &config).await,
         Commands::Flutter { path } => analyze::run_flutter(&path, &config).await,
+        Commands::React { path } => analyze::run_react(&path, &config).await,
         Commands::Complexity { path } => analyze::run_complexity(&path, &config).await,
         Commands::Security { path } => analyze::run_security(&path, &config).await,
         Commands::Deadcode { path } => analyze::run_deadcode(&path, &config).await,

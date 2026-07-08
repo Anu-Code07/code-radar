@@ -1,8 +1,29 @@
 use coderadar_analyzers::{AnalysisEngine, AnalysisOptions};
-use coderadar_config::CodeRadarConfig;
+use coderadar_config::{AnalyzerConfig, CodeRadarConfig};
 use coderadar_parser::ParseEngine;
 use coderadar_scanner::RepositoryScanner;
 use std::path::Path;
+
+pub async fn run_focused_analysis(
+    path: &Path,
+    config: &CodeRadarConfig,
+    analyzers: AnalyzerConfig,
+) -> anyhow::Result<coderadar_core::AnalysisResult> {
+    let mut config = config.clone();
+    config.analyzers = analyzers;
+
+    let scanner = RepositoryScanner::from_config(path, &config);
+    let scan = scanner.scan()?;
+
+    let mut parser = ParseEngine::new();
+    let parsed = parser.parse_scan_result(&scan);
+
+    let engine = AnalysisEngine::with_options(AnalysisOptions {
+        analyzers: config.analyzers.clone(),
+    });
+
+    Ok(engine.analyze(&scan, &parsed))
+}
 
 pub async fn run_full_analysis(
     path: &Path,
@@ -68,6 +89,7 @@ pub async fn run_security(path: &Path, config: &CodeRadarConfig) -> anyhow::Resu
         performance: false,
         code_smells: false,
         flutter: false,
+        react: false,
         naming: false,
     };
 
@@ -87,6 +109,7 @@ pub async fn run_complexity(path: &Path, config: &CodeRadarConfig) -> anyhow::Re
         performance: false,
         code_smells: false,
         flutter: false,
+        react: false,
         naming: false,
     };
 
@@ -96,83 +119,95 @@ pub async fn run_complexity(path: &Path, config: &CodeRadarConfig) -> anyhow::Re
 }
 
 pub async fn run_architecture(path: &Path, config: &CodeRadarConfig) -> anyhow::Result<()> {
-    let result = run_full_analysis(path, config).await?;
+    let result = run_focused_analysis(
+        path,
+        config,
+        AnalyzerConfig {
+            duplicate: false,
+            dead_code: false,
+            security: false,
+            architecture: true,
+            complexity: false,
+            performance: false,
+            code_smells: false,
+            flutter: false,
+            react: false,
+            naming: false,
+        },
+    )
+    .await?;
 
-    println!("Architecture Analysis");
-    println!("=====================");
-    println!("Files analyzed: {}", result.parsed_files.len());
-
-    let mut violations = 0;
-    for file in &result.parsed_files {
-        for import in &file.symbol_table.imports {
-            let import_lower = import.path.to_lowercase();
-            let file_lower = file.path.to_lowercase();
-
-            if file_lower.contains("presentation") && import_lower.contains("data") {
-                violations += 1;
-                println!(
-                    "  [HIGH] Presentation importing Data: {} -> {}",
-                    file.path, import.path
-                );
-            }
-            if file_lower.contains("domain") && import_lower.contains("flutter") {
-                violations += 1;
-                println!(
-                    "  [HIGH] Domain importing Flutter: {} -> {}",
-                    file.path, import.path
-                );
-            }
-        }
-    }
-
-    if violations == 0 {
-        println!("No architecture violations detected.");
-    } else {
-        println!("\nTotal violations: {violations}");
-    }
-
+    let issues: Vec<_> = result
+        .issues
+        .iter()
+        .filter(|i| i.category == coderadar_core::IssueCategory::Architecture)
+        .cloned()
+        .collect();
+    print_issues("Architecture Analysis", &issues);
     Ok(())
 }
 
 pub async fn run_flutter(path: &Path, config: &CodeRadarConfig) -> anyhow::Result<()> {
-    let result = run_full_analysis(path, config).await?;
+    let result = run_focused_analysis(
+        path,
+        config,
+        AnalyzerConfig {
+            duplicate: false,
+            dead_code: false,
+            security: false,
+            architecture: true,
+            complexity: false,
+            performance: false,
+            code_smells: false,
+            flutter: true,
+            react: false,
+            naming: false,
+        },
+    )
+    .await?;
 
-    println!("Flutter Analysis");
-    println!("================");
-
-    let dart_files: Vec<_> = result
-        .parsed_files
+    let issues: Vec<_> = result
+        .issues
         .iter()
-        .filter(|f| f.language == coderadar_core::Language::Dart)
+        .filter(|i| {
+            i.category == coderadar_core::IssueCategory::Flutter
+                || i.category == coderadar_core::IssueCategory::Architecture
+        })
+        .cloned()
         .collect();
+    print_issues("Flutter Analysis", &issues);
+    Ok(())
+}
 
-    println!("Dart files: {}", dart_files.len());
+pub async fn run_react(path: &Path, config: &CodeRadarConfig) -> anyhow::Result<()> {
+    let result = run_focused_analysis(
+        path,
+        config,
+        AnalyzerConfig {
+            duplicate: false,
+            dead_code: false,
+            security: false,
+            architecture: true,
+            complexity: false,
+            performance: false,
+            code_smells: false,
+            flutter: false,
+            react: true,
+            naming: false,
+        },
+    )
+    .await?;
 
-    for file in &dart_files {
-        if file.line_count > 200 {
-            println!(
-                "  [MEDIUM] Large file ({} lines): {}",
-                file.line_count, file.path
-            );
-        }
-
-        for unit in &file.extracted_units {
-            if unit.kind == coderadar_core::SymbolKind::Widget && unit.line_count > 100 {
-                println!(
-                    "  [MEDIUM] Large widget '{}' ({} lines): {}",
-                    unit.name, unit.line_count, file.path
-                );
-            }
-        }
-
-        if file.content.contains("setState(") && file.content.contains("await ") {
-            println!(
-                "  [HIGH] Potential context-after-await: {}",
-                file.path
-            );
-        }
-    }
-
+    let issues: Vec<_> = result
+        .issues
+        .iter()
+        .filter(|i| {
+            i.category == coderadar_core::IssueCategory::React
+                || i.category == coderadar_core::IssueCategory::Architecture
+        })
+        .cloned()
+        .collect();
+    print_issues("React Analysis", &issues);
     Ok(())
 }
 

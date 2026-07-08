@@ -3,8 +3,11 @@ use crate::protocol::{
     PROTOCOL_VERSION,
 };
 use crate::tools::list_tools;
-use coderadar_analyzers::{AnalysisEngine, AnalysisOptions, DuplicateDetector};
-use coderadar_config::{ConfigLoader, CodeRadarConfig};
+use coderadar_analyzers::{
+    AnalysisEngine, AnalysisOptions, ArchitectureAnalyzer, BlocAnalyzer, DuplicateDetector,
+    ReactAnalyzer, RiverpodAnalyzer,
+};
+use coderadar_config::{AnalyzerConfig, ConfigLoader, CodeRadarConfig};
 use coderadar_parser::ParseEngine;
 use coderadar_reports::{ReportFormat, ReportGenerator};
 use coderadar_scanner::RepositoryScanner;
@@ -127,6 +130,12 @@ impl McpServer {
             "review_function" => self.tool_review_function(args).await,
             "architecture_review" => self.tool_architecture_review(args).await,
             "flutter_review" => self.tool_flutter_review(args).await,
+            "flutter_clean_arch_review" => self.tool_flutter_clean_arch_review(args).await,
+            "flutter_bloc_review" => self.tool_flutter_bloc_review(args).await,
+            "flutter_riverpod_review" => self.tool_flutter_riverpod_review(args).await,
+            "react_review" => self.tool_react_review(args).await,
+            "react_hooks_review" => self.tool_react_hooks_review(args).await,
+            "react_clean_arch_review" => self.tool_react_clean_arch_review(args).await,
             "generate_refactor" => self.tool_generate_refactor(args).await,
             "explain_issue" => self.tool_explain_issue(args).await,
             "find_dead_code" => self.tool_find_dead_code(args).await,
@@ -366,25 +375,29 @@ impl McpServer {
 
     async fn tool_architecture_review(&self, args: &Value) -> Result<Value, String> {
         let path = get_path_arg(args)?;
-        let result = self.analyze_path(&path).await?;
+        let result = self
+            .analyze_with_flags(
+                &path,
+                AnalyzerConfig {
+                    duplicate: false,
+                    dead_code: false,
+                    security: false,
+                    architecture: true,
+                    complexity: false,
+                    performance: false,
+                    code_smells: false,
+                    flutter: false,
+                    react: false,
+                    naming: false,
+                },
+            )
+            .await?;
 
-        let mut violations = Vec::new();
-        for file in &result.parsed_files {
-            for import in &file.symbol_table.imports {
-                let import_path = import.path.to_lowercase();
-                if file.language == coderadar_core::Language::Dart
-                    && file.path.contains("presentation")
-                    && import_path.contains("data")
-                {
-                    violations.push(json!({
-                        "type": "layer_violation",
-                        "message": "Presentation layer importing Data layer",
-                        "file": file.path,
-                        "import": import.path
-                    }));
-                }
-            }
-        }
+        let violations: Vec<_> = result
+            .issues
+            .iter()
+            .filter(|i| i.category == coderadar_core::IssueCategory::Architecture)
+            .collect();
 
         Ok(json!({
             "violations": violations,
@@ -395,38 +408,103 @@ impl McpServer {
 
     async fn tool_flutter_review(&self, args: &Value) -> Result<Value, String> {
         let path = get_path_arg(args)?;
-        let result = self.analyze_path(&path).await?;
+        let result = self
+            .analyze_with_flags(
+                &path,
+                AnalyzerConfig {
+                    duplicate: false,
+                    dead_code: false,
+                    security: false,
+                    architecture: true,
+                    complexity: false,
+                    performance: false,
+                    code_smells: false,
+                    flutter: true,
+                    react: false,
+                    naming: false,
+                },
+            )
+            .await?;
 
-        let dart_files: Vec<_> = result
-            .parsed_files
+        let issues: Vec<_> = result
+            .issues
             .iter()
-            .filter(|f| f.language == coderadar_core::Language::Dart)
+            .filter(|i| i.category == coderadar_core::IssueCategory::Flutter)
             .collect();
 
-        let mut flutter_issues = Vec::new();
-        for file in &dart_files {
-            if file.content.contains("build(BuildContext") && file.line_count > 200 {
-                flutter_issues.push(json!({
-                    "rule": "coderadar/flutter/large-widget",
-                    "message": "Large widget file detected",
-                    "file": file.path,
-                    "lines": file.line_count
-                }));
-            }
-            if file.content.contains("setState(") && file.content.contains("await ") {
-                flutter_issues.push(json!({
-                    "rule": "coderadar/flutter/context-after-await",
-                    "message": "Potential context usage after await",
-                    "file": file.path
-                }));
-            }
-        }
-
         Ok(json!({
-            "issues": flutter_issues,
-            "dart_files": dart_files.len(),
-            "count": flutter_issues.len()
+            "issues": issues,
+            "dart_files": result.parsed_files.iter().filter(|f| f.language == coderadar_core::Language::Dart).count(),
+            "count": issues.len()
         }))
+    }
+
+    async fn tool_flutter_clean_arch_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let result = self.analyze_path(&path).await?;
+        let issues: Vec<_> = ArchitectureAnalyzer
+            .analyze(&result.parsed_files)
+            .into_iter()
+            .filter(|i| !i.rule_id.contains("react"))
+            .collect();
+        Ok(json!({ "issues": issues, "count": issues.len() }))
+    }
+
+    async fn tool_flutter_bloc_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let result = self.analyze_path(&path).await?;
+        let issues = BlocAnalyzer.analyze(&result.parsed_files);
+        Ok(json!({ "issues": issues, "count": issues.len() }))
+    }
+
+    async fn tool_flutter_riverpod_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let result = self.analyze_path(&path).await?;
+        let issues = RiverpodAnalyzer.analyze(&result.parsed_files);
+        Ok(json!({ "issues": issues, "count": issues.len() }))
+    }
+
+    async fn tool_react_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let result = self
+            .analyze_with_flags(
+                &path,
+                AnalyzerConfig {
+                    duplicate: false,
+                    dead_code: false,
+                    security: false,
+                    architecture: true,
+                    complexity: false,
+                    performance: false,
+                    code_smells: false,
+                    flutter: false,
+                    react: true,
+                    naming: false,
+                },
+            )
+            .await?;
+
+        let issues: Vec<_> = result
+            .issues
+            .iter()
+            .filter(|i| i.category == coderadar_core::IssueCategory::React)
+            .collect();
+
+        Ok(json!({ "issues": issues, "count": issues.len() }))
+    }
+
+    async fn tool_react_hooks_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let result = self.analyze_path(&path).await?;
+        let issues = ReactAnalyzer.analyze_hooks(&result.parsed_files);
+        Ok(json!({ "issues": issues, "count": issues.len() }))
+    }
+
+    async fn tool_react_clean_arch_review(&self, args: &Value) -> Result<Value, String> {
+        let path = get_path_arg(args)?;
+        let result = self.analyze_path(&path).await?;
+        let issues = ReactAnalyzer.analyze_clean_arch(&result.parsed_files);
+        Ok(json!({ "issues": issues, "count": issues.len() }))
     }
 
     async fn tool_generate_refactor(&self, args: &Value) -> Result<Value, String> {
@@ -509,6 +587,29 @@ impl McpServer {
             "dead_code": dead_code,
             "count": dead_code.len()
         }))
+    }
+
+    async fn analyze_with_flags(
+        &self,
+        path: &Path,
+        analyzers: AnalyzerConfig,
+    ) -> Result<coderadar_core::AnalysisResult, String> {
+        if path.is_file() {
+            return self.analyze_single_file(path).await;
+        }
+
+        let mut config = ConfigLoader::load_from_dir(path).map_err(|e| e.to_string())?;
+        config.analyzers = analyzers;
+        let scanner = RepositoryScanner::from_config(path, &config);
+        let scan = scanner.scan().map_err(|e| e.to_string())?;
+
+        let mut parser = ParseEngine::new();
+        let parsed = parser.parse_scan_result(&scan);
+
+        let engine = AnalysisEngine::with_options(AnalysisOptions {
+            analyzers: config.analyzers.clone(),
+        });
+        Ok(engine.analyze(&scan, &parsed))
     }
 
     async fn analyze_path(
@@ -680,6 +781,6 @@ mod tests {
         let response = server.handle_request(request).await;
         let result = response.result.unwrap();
         let tools = result.get("tools").unwrap().as_array().unwrap();
-        assert!(tools.len() >= 15);
+        assert!(tools.len() >= 21);
     }
 }

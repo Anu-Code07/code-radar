@@ -130,6 +130,8 @@ pub struct AnalyzerConfig {
     #[serde(default = "default_true")]
     pub flutter: bool,
     #[serde(default = "default_true")]
+    pub react: bool,
+    #[serde(default = "default_true")]
     pub naming: bool,
 }
 
@@ -148,6 +150,7 @@ impl Default for AnalyzerConfig {
             performance: true,
             code_smells: true,
             flutter: true,
+            react: true,
             naming: true,
         }
     }
